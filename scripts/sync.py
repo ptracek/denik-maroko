@@ -167,6 +167,14 @@ def geotag(photos):
             p["loc"] = "time" if abs(near[0] - t) <= NEAR else "approx"
 
 
+def clean_name(s):
+    """Drop Arabic and Tifinagh spellings Nominatim adds next to the Latin name."""
+    import re
+    s = re.sub(r"[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF\u2D30-\u2D7F]+", " ", s or "")
+    s = re.sub(r"\s+", " ", s).strip(" ,")
+    return re.sub(r"\s+,", ",", s)
+
+
 def reverse_geocode(lat, lng, cache):
     key = f"{lat:.3f},{lng:.3f}"
     if key in cache:
@@ -211,7 +219,7 @@ def build(cfg, photos, overrides, stories, places):
             elif gps_pts:
                 sleep = {"lat": gps_pts[-1][0], "lng": gps_pts[-1][1], "auto": True}
             if sleep:
-                sleep["name"] = ov.get("sleep_name") or reverse_geocode(sleep["lat"], sleep["lng"], places)
+                sleep["name"] = ov.get("sleep_name") or clean_name(reverse_geocode(sleep["lat"], sleep["lng"], places))
         route = ([prev_sleep] if prev_sleep else []) + gps_pts + ([(sleep["lat"], sleep["lng"])] if sleep else [])
         slim = []
         for pt in route:

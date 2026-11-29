@@ -23,7 +23,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:3px solid var(--saff);outline-offset:2px}
 .mapwrap{position:relative;height:min(74vh,760px);min-height:380px;background:var(--card)}
 #map{position:absolute;inset:0}
-.badge{position:absolute;z-index:500;left:12px;top:12px;max-width:calc(100% - 24px);background:var(--bg);color:var(--ink);border-radius:16px;padding:12px 16px;box-shadow:0 6px 24px #0003}
+.badge{position:absolute;z-index:500;left:12px;top:12px;max-width:calc(100% - 76px);background:var(--bg);color:var(--ink);border-radius:16px;padding:12px 16px;box-shadow:0 6px 24px #0003}
 .badge h1{font-size:clamp(26px,6vw,38px)}
 .badge .sub{font-size:14px;color:var(--mute);margin-top:4px}
 .layers{position:absolute;z-index:500;right:12px;bottom:28px;display:flex;background:var(--bg);border-radius:12px;box-shadow:0 4px 16px #0003;overflow:hidden}
@@ -52,7 +52,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .empty{padding:40px 0;color:var(--mute);text-align:center}
 .foot{font-size:13px;color:var(--mute);padding:24px 0}
 .nightpin{background:var(--ink);color:var(--bg);border:2px solid #fff;border-radius:50%;width:26px!important;height:26px!important;display:flex;align-items:center;justify-content:center;font:600 13px "Instrument Sans",sans-serif;box-shadow:0 2px 8px #0005}
-.lb{position:fixed;inset:0;z-index:2000;background:#05081cf2;color:#fff;display:none;flex-direction:column}
+.lb{position:fixed;inset:0;z-index:2000;background:#05081c;color:#fff;display:none;flex-direction:column}
 .lb.on{display:flex}
 .lb .bar{display:flex;align-items:center;gap:8px;padding:10px 12px}
 .lb .bar .t{flex:1;font-size:14px;color:#cfd5f5}
@@ -99,11 +99,12 @@ const LOC = {gps: 'poloha z GPS', time: 'poloha dopočtená podle času', approx
 let trip = null, sel = 0, map, routeLayer, photoLayer, nightLayer, lbList = [], lbIdx = 0, expanded = {};
 const albums = {};
 
-map = L.map('map', {zoomControl: true, preferCanvas: true, worldCopyJump: true}).setView([33.5, -6], 5);
+map = L.map('map', {zoomControl: false, preferCanvas: true, worldCopyJump: true}).setView([33.5, -6], 5);
 const base = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '&copy; OpenStreetMap'}).addTo(map);
 const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom: 19, attribution: 'Esri, Maxar, Earthstar Geographics'});
 $('#lMap').onclick = () => { map.removeLayer(sat); base.addTo(map); $('#lMap').setAttribute('aria-pressed', true); $('#lSat').setAttribute('aria-pressed', false); };
 $('#lSat').onclick = () => { map.removeLayer(base); sat.addTo(map); $('#lSat').setAttribute('aria-pressed', true); $('#lMap').setAttribute('aria-pressed', false); };
+L.control.zoom({position: 'topright'}).addTo(map);
 routeLayer = L.layerGroup().addTo(map); photoLayer = L.layerGroup().addTo(map); nightLayer = L.layerGroup().addTo(map);
 
 function drawMap() {

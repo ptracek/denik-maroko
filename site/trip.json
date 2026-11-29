@@ -18,6 +18,7 @@
  ],
  "days": [
   {
+   "draft": false,
    "key": "2026-11-18",
    "n": -10,
    "photos": [
@@ -34,6 +35,7 @@
    "wake": null
   },
   {
+   "draft": false,
    "key": "2026-11-21",
    "n": -7,
    "photos": [
@@ -56,6 +58,7 @@
    "wake": null
   },
   {
+   "draft": false,
    "key": "2026-11-24",
    "n": -4,
    "photos": [
@@ -72,6 +75,7 @@
    "wake": null
   },
   {
+   "draft": false,
    "key": "2026-11-25",
    "n": -3,
    "photos": [
@@ -88,6 +92,7 @@
    "wake": null
   },
   {
+   "draft": false,
    "key": "2026-11-26",
    "n": -2,
    "photos": [
@@ -105,6 +110,7 @@
    "wake": null
   },
   {
+   "draft": false,
    "key": "2026-11-27",
    "n": -1,
    "photos": [
@@ -131,6 +137,7 @@
    "wake": null
   },
   {
+   "draft": false,
    "key": "2026-11-28",
    "n": 1,
    "photos": [
@@ -173,6 +180,7 @@
    }
   },
   {
+   "draft": false,
    "key": "2026-11-29",
    "n": 2,
    "photos": [
@@ -528,5 +536,5 @@
  },
  "start": "2026-11-28",
  "title": "Maroko 2026",
- "updated": 1795974487941
+ "updated": 1795975104604
 }

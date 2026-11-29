@@ -8,6 +8,7 @@ def post(url, params, body):
 def val(rec, k): return (rec.get("fields", {}).get(k) or {}).get("value")
 def probe(tok):
     r = post(f"https://ckdatabasews.icloud.com/database/1/{C}/production/public/records/resolve", {"remapEnums": "true", "sharing_url_key": tok}, {"shortGUIDs": [{"value": tok}]})["results"][0]
+    if "anonymousPublicAccess" not in r: return {"resolve": r}
     acc = r["anonymousPublicAccess"]; part = acc["databasePartition"].replace(":443", "")
     title = ((r.get("share", {}).get("fields", {}).get("cloudkit.title") or {}).get("value"))
     recs, mk = [], None

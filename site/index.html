@@ -151,7 +151,7 @@ function dayHtml(d, full) {
     <div class="meta"><b style="color:${dayColor(d.n)}">Den ${d.n}</b><span>${esc(fmtDay(d.key))}</span><span>${ids.length} ${plural(ids.length, 'fotka', 'fotky', 'fotek')}</span></div>
     <h2><button data-go="${d.n}">${esc(d.title || defTitle(d))}</button></h2>
     ${d.wake ? `<div class="meta wake">Probuzení: <b>${wakeHtml(d.wake)}</b></div>` : ''}
-    <div class="story">${paras.length ? paras.map(p => `<p>${esc(p)}</p>`).join('') : `<p class="pending">Zápis tohoto dne se dopíše večer.</p>`}</div>
+    <div class="story">${paras.length ? (d.draft ? '<p class="pending">Naše poznámky, večer z nich bude zápis:</p>' : '') + paras.map(p => `<p>${esc(p)}</p>`).join('') : `<p class="pending">Zápis tohoto dne se dopíše večer.</p>`}</div>
     ${ids.length ? `<div class="grid">${thumbs(ids.slice(0, lim))}</div>${ids.length > lim ? `<button class="more" data-more="${d.n}">Ukázat všech ${ids.length} fotek</button>` : ''}` : ''}
   </article>`;
 }

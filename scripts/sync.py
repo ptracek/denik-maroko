@@ -273,13 +273,44 @@ def park4night(url, places):
     return info
 
 
+def parse_notes(cfg):
+    """Read zapisky.md: "## 29.11. Optional title" followed by free text."""
+    import re
+    start = date.fromisoformat(cfg["start"])
+    out, cur = {}, None
+    try:
+        lines = open(P("zapisky.md"), encoding="utf-8").read().splitlines()
+    except FileNotFoundError:
+        return out
+    for line in lines:
+        m = re.match(r"^##\s*(?:(\d{4})-(\d{1,2})-(\d{1,2})|(\d{1,2})\.\s*(\d{1,2})\.?(?:\s*(\d{4}))?)\s*(.*)$", line)
+        if m:
+            if m.group(1):
+                y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
+            else:
+                d, mo = int(m.group(4)), int(m.group(5))
+                y = int(m.group(6)) if m.group(6) else start.year + (1 if mo < 6 <= start.month else 0)
+            try:
+                cur = date(y, mo, d).isoformat()
+            except ValueError:
+                cur = None
+                continue
+            out[cur] = {"title": m.group(7).strip(), "lines": []}
+        elif line.startswith("#"):
+            continue
+        elif cur:
+            out[cur]["lines"].append(line)
+    return {k: {"title": v["title"], "text": "\n".join(v["lines"]).strip()} for k, v in out.items()}
+
+
 def build(cfg, photos, overrides, stories, places):
     start = date.fromisoformat(cfg["start"])
     wakes = parse_wakes(cfg, places)
+    notes = parse_notes(cfg)
     by_day = {}
     for pid, p in photos.items():
         by_day.setdefault(p["day"], []).append(pid)
-    known = sorted(set(by_day) | set(wakes))
+    known = sorted(set(by_day) | set(wakes) | set(notes))
     pre = [k for k in known if k < cfg["start"]]
     keys = pre
     post = [k for k in known if k >= cfg["start"]]
@@ -314,9 +345,12 @@ def build(cfg, photos, overrides, stories, places):
         if w:
             wake = {"name": w.get("name", ""), "url": w.get("url"), "lat": w.get("lat"), "lng": w.get("lng")}
         st = stories.get(k, {})
+        nt = notes.get(k, {})
         days.append({"key": k, "n": num(k), "photos": ids,
                      "route": [[round(x, 5), round(y, 5)] for x, y in slim], "wake": wake,
-                     "title": ov.get("title") or st.get("title", ""), "story": ov.get("story") or st.get("text", "")})
+                     "title": ov.get("title") or nt.get("title") or st.get("title", ""),
+                     "story": ov.get("story") or st.get("text") or nt.get("text", ""),
+                     "draft": not (ov.get("story") or st.get("text")) and bool(nt.get("text"))})
     out_photos = {pid: {"a": p["album"], "t": p["t"], "tz": p["tz"], "lat": None if p["lat"] is None else round(p["lat"], 5),
                         "lng": None if p["lng"] is None else round(p["lng"], 5), "loc": p["loc"], "w": p["w"], "h": p["h"],
                         "c": p.get("caption", "")} for pid, p in photos.items()}

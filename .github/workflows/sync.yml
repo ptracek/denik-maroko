@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [spani.txt, albums.json, overrides.json, data/stories.json, scripts/**, site/index.html, .github/workflows/sync.yml]
+    paths: [zapisky.md, spani.txt, albums.json, overrides.json, data/stories.json, scripts/**, site/index.html, .github/workflows/sync.yml]
 permissions:
   contents: write
   pages: write

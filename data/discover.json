@@ -1,0 +1,56 @@
+{
+ "page": {
+  "status": 200,
+  "final": "https://photos.icloud.com/shared/album/03czboPiNd-tR3t5gOkZZbe5w",
+  "len": 91395,
+  "head": "<!DOCTYPE html><html lang=\"en-us\" data-cw-private-path-prefix=\"\" data-cw-private-build-number=\"2642Build18\" data-cw-private-mastering-number=\"2642Build18\"><head><meta http-equiv=\"Content-Security-Policy\" content=\"base-uri 'self'; object-src 'none'; script-src blob: 'self' appleid.cdn-apple.com idmsauth-uat.corp.apple.com idmsauth-stable.corp.apple.com appleid-ut.corp.apple.com idms.apple.com idmsauthcn-uat.cn.apple-geo.com idmsa.apple.com.cn 'sha256-Whh9EuH14WuH6UjhkI0GOaUcA1Oty38TU8yXwR2K/bA=' 'sha256-K7nkUo3AympKNkQQHlvauFm6f3wIApSZPoBs5qyUlNQ=' 'sha256-c+1McHBD6ieOeojiZ5+Sjgs78CUWmI8HYX/QbnEby0k=' 'sha256-oHi4cVyVqEH+3dCytcC6K2+a1sEEbquyGWq3qvGSSdM=' 'sha256-nDVhb1ePX/pLG9xKT/I9pqR5hUxqfpQuQGhArhki8AU=' 'sha256-UtOztluBFaRtRnGtVqkxRHqT85Ldf4s5R8Gi3Att6ow=' 'sha256-NqvnajfVgKES8up+Oysihjs2aiAEw7CkoZ8Fsj4RdNQ=' 'sha256-Lo22ew06MHLDW9XJFYS1vRnjLrfheJCCFvSpgmJmu4Y='; style-src 'self' data: 'unsafe-inline' *.icloud.com *.icloud.com.cn *.apple.com *.cdn-apple.com; default-src 'none'; child-src blob: 'self'; connect-src blob: 'self' icloud.com icloud.com.cn *.icloud.com *.icloud.com.cn *.apple.com *.cdn-apple.com *.icloud-content.com *.icloud-content.com.cn *.apple-mapkit.com wss://*.push.apple.com batch-rgeo.is.autonavi.com; form-action 'self' *.icloud.com *.icloud.com.cn; frame-src 'self' blob: mailto: tel: *.icloud.com *.icloud.com.cn *.apple.com *.icloud-sandbox.com *.icloud-content.com *.icloud-content.com.cn; font-src 'self' blob: data: icloud.com icloud.com.cn *.icloud.com *.icloud.com.cn *.apple.com *.cdn-apple.com; img-src 'self' blob: data: icloud.com icloud.com.cn *.icloud.com *.icloud.com.cn *.apple.com *.cdn-apple.com *.icloud-content.com *.icloud-content.com.cn *.apple-mapkit.com; media-src 'self' blob: data: *.icloud.com *.icloud.com.cn *.apple.com *.cdn-apple.com *.icloud-content.com *.icloud-content.com.cn\"><link rel=\"preload\" as=\"script\" href=\"/applications/photos3/2642Build18/en-us/main.js\"><script>!function(){var t=document.documentElement;window._BUILD_INFO_FOR_GLOBAL_ERROR_HANDLERS={buildNumber:t.getAttribute(\"data-cw-private-build-number\"),masteringNumber:t.getAttribute(\"data-cw-private-mastering-number\"),locale:t.getAttribute(\"lang\")},window._BUILD_INFO_FOR_GLOBAL_ERROR_HANDLERS.jsFiles=[]}()</script><script>window._BUILD_INFO_FOR_GLOBAL_ERROR_HANDLERS.jsFiles.push(\"/applications/photos3/2642Build18/en-us/main.js\")</script><script>\"use strict\";var _CW_BUILD_INFO=window._BUILD_INFO_FOR_GLOBAL_ERROR_HANDLERS,filterIndexHtml=\".*\\\\/index\\\\.html\",filterMainJs=\".*(\"+_CW_BUILD_INFO.jsFiles.join(\"|\")+\")\",regexIndexHtml=new RegExp(filterIndexHtml),regexMainJs=new RegExp(filterMainJs);function logMessageToParent(e,r){if(!(window&&window.parent&&window===window.parent||!window.parent.postMessage)){var a=window.location.pathname,n=_CW_BUILD_INFO.buildNumber,t=_CW_BUILD_INFO.masteringNumber;window.parent.postMessage(JSON.stringify({appName:a,buildNumber:n,masteringNumber:t,args:[e,r],isCloudOSMessage:!0,methodName:\"recordApplicationMessage"
+ },
+ "scripts": [
+  "/applications/photos3/2642Build18/en-us/main.js"
+ ],
+ "hits": {
+  "https://photos.icloud.com/applications/photos3/2642Build18/en-us/main.js": {
+   "status": 200,
+   "len": 996901,
+   "found": [
+    "\"/assets/upload\"",
+    "\"/photosshared\"",
+    "\"/shared/album/\"",
+    "\"/shared/albums\"",
+    "getSharedAlbum",
+    "https://${t}.icloud.com",
+    "https://${t}.icloud.com.cn",
+    "https://beta.icloud.com/",
+    "https://carry.icloud.com/",
+    "https://ckdatabasews.icloud.com",
+    "https://ckdatabasews.icloud.com.cn",
+    "https://ckshare.icloud.com/ws/v1/${e.container.containerConfig.containerIdentifier}/${e.container.containerConfig.environment}/",
+    "https://drive.icloud.com.cn/",
+    "https://drive.icloud.com/",
+    "https://feedbackws.icloud.com",
+    "https://feedbackws.icloud.com.cn",
+    "https://feedbackws.icloud.com/",
+    "https://future.icloud.com/",
+    "https://photos.icloud.com.cn/",
+    "https://photos.icloud.com/",
+    "https://setup.icloud.com",
+    "https://setup.icloud.com.cn",
+    "https://sprinkles.icloud.com/",
+    "https://www.icloud.com.cn/",
+    "https://www.icloud.com/",
+    "https://www.icloud.com/applications/photos3/2642Build18/en-us/acknowledgements.txt",
+    "sharedalbum",
+    "sharedalbummanage",
+    "sharedalbummanage~sharedcollectionmanage",
+    "sharedalbums",
+    "sharedalbums/sc,",
+    "sharedalbum~infopanel~oneup~ph~363d3577",
+    "sharedalbum~sharedalbummanage",
+    "sharedstreams",
+    "sharedstreams.icloud.com",
+    "webasseturls",
+    "webstream"
+   ]
+  }
+ }
+}

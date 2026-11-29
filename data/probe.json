@@ -1,14 +1,5 @@
-[
- {
-  "token": "03czboPiNd-tR3t5gOkZZbe5w",
-  "log": {
-   "tries": [
-    {
-     "url": "https://p23-sharedstreams.icloud.com/03czboPiNd-tR3t5gOkZZbe5w/sharedstreams/webstream",
-     "status": 404,
-     "body": ""
-    }
-   ]
-  }
+{
+ "03czboPiNd-tR3t5gOkZZbe5w": {
+  "error": "KeyError('anonymousPublicAccess')"
  }
-]
+}

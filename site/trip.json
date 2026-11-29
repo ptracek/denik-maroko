@@ -54,7 +54,7 @@
     "auto": true,
     "lat": 35.570433333333334,
     "lng": -5.991561666666667,
-    "name": "Aquouass Briech أقواس برييش, Maroko"
+    "name": "Aquouass Briech, Maroko"
    },
    "story": "",
    "title": ""
@@ -104,7 +104,7 @@
     "auto": true,
     "lat": 34.87313833333333,
     "lng": -6.277633333333333,
-    "name": "Moulay Bousselham ⵎⵓⵍⴰⵢ ⴱⵓⵙⵍⵀⴰⵎ مولاي بو سلهام, Maroko"
+    "name": "Moulay Bousselham, Maroko"
    },
    "story": "",
    "title": ""
@@ -411,5 +411,5 @@
  },
  "start": "2026-11-28",
  "title": "Maroko 2026",
- "updated": 1795973413682
+ "updated": 1795973505300
 }

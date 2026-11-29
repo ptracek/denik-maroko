@@ -1,23 +1,22 @@
 import re, json, os, urllib.request
 os.makedirs("data", exist_ok=True)
 T = "03czboPiNd-tR3t5gOkZZbe5w"
-UA = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 Version/17.0 Safari/605.1.15"}
-def get(u):
-    try:
-        r = urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=30); return r.status, r.geturl(), r.read().decode("utf8", "replace")
-    except urllib.error.HTTPError as e: return e.code, u, e.read().decode("utf8", "replace")
+UA = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 Version/17.0 Safari/605.1.15", "Origin": "https://photos.icloud.com", "Content-Type": "text/plain"}
 out = {}
-st, final, html = get(f"https://photos.icloud.com/shared/album/{T}")
-out["page"] = {"status": st, "final": final, "len": len(html), "head": html[:3000]}
-scripts = re.findall(r'src="([^"]+\.js[^"]*)"', html)
-out["scripts"] = scripts
-hits = {}
-for s in scripts[:15]:
-    u = s if s.startswith("http") else "https://photos.icloud.com" + (s if s.startswith("/") else "/" + s)
-    st2, _, js = get(u)
-    found = set()
-    for pat in [r'https?://[a-z0-9.\-{}$]*icloud\.com[^"\'`\s]*', r'["\'`]/[a-zA-Z0-9_\-/{}$.]*(?:shared|stream|album|asset|webstream)[a-zA-Z0-9_\-/{}$.]*["\'`]', r'sharedstreams[^"\'`]{0,80}', r'webasseturls|webstream|getSharedAlbum|sharedalbum[^"\'`]{0,60}']:
-        found.update(m[:200] for m in re.findall(pat, js))
-    hits[u] = {"status": st2, "len": len(js), "found": sorted(found)[:120]}
-out["hits"] = hits
+js = urllib.request.urlopen(urllib.request.Request("https://photos.icloud.com/applications/photos3/2642Build18/en-us/main.js", headers=UA), timeout=60).read().decode("utf8", "replace")
+ctx = []
+for kw in ["sharedstreams", "webstream", "webasseturls", "getSharedAlbum", "/shared/album/", "photosshared", "ckshare"]:
+    for m in list(re.finditer(re.escape(kw), js))[:6]:
+        ctx.append({"kw": kw, "ctx": js[max(0, m.start()-700): m.end()+700]})
+out["ctx"] = ctx
+def post(u, body):
+    try:
+        r = urllib.request.urlopen(urllib.request.Request(u, data=json.dumps(body).encode(), headers=UA), timeout=15); return r.status, r.read()[:400].decode("utf8","replace")
+    except urllib.error.HTTPError as e: return e.code, e.read()[:400].decode("utf8","replace")
+    except Exception as e: return -1, repr(e)
+res = []
+for n in range(1, 61):
+    st, b = post(f"https://p{n:02d}-sharedstreams.icloud.com/{T}/sharedstreams/webstream", {"streamCtag": None})
+    if st != 404: res.append([n, st, b])
+out["partitions"] = res
 json.dump(out, open("data/discover.json", "w"), indent=1, ensure_ascii=False)

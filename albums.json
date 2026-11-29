@@ -1,0 +1,10 @@
+{
+  "title": "Maroko 2026",
+  "start": "2026-11-28",
+  "day_starts_hour": 4,
+  "albums": [
+    {"key": "iphone", "name": "iPhone Ráďa & Kuba", "color": "#2547c9", "token": "03czboPiNd-tR3t5gOkZZbe5w", "clock_offset_min": 0},
+    {"key": "leica", "name": "Leica", "color": "#e2553f", "token": "", "clock_offset_min": 0},
+    {"key": "kodak", "name": "Kodak · Kvído", "color": "#f3b33d", "token": "", "clock_offset_min": 0}
+  ]
+}

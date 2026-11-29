@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maroko 2026 · cestovní deník</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<style>
+/* VOICE: warm family road-trip journal; the map is the story
+   IDEA: a big travel map you zoom into, each day a coloured stretch of road from bed to bed
+   PICTURE: full-width map with day routes, photo dots and numbered night pins
+   COLOUR and TYPE: Majorelle blue, coral, saffron on white; Fraunces titles, Instrument Sans text
+   LAYOUT: map first, sticky day strip, then the chosen day (story + gallery) or all days */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1230);--ink:light-dark(#151a3b,#eef0fa);--mute:light-dark(#5d6385,#a9afcf);
+--card:light-dark(#f3f5fb,#151d45);--line:light-dark(#dfe3f0,#26306a);--blue:#2547c9;--coral:#e2553f;--saff:#f3b33d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:650;line-height:1.08;text-wrap:balance;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--saff);outline-offset:2px}
+.mapwrap{position:relative;height:min(74vh,760px);min-height:380px;background:var(--card)}
+#map{position:absolute;inset:0}
+.badge{position:absolute;z-index:500;left:12px;top:12px;max-width:calc(100% - 24px);background:var(--bg);color:var(--ink);border-radius:16px;padding:12px 16px;box-shadow:0 6px 24px #0003}
+.badge h1{font-size:clamp(26px,6vw,38px)}
+.badge .sub{font-size:14px;color:var(--mute);margin-top:4px}
+.layers{position:absolute;z-index:500;right:12px;bottom:28px;display:flex;background:var(--bg);border-radius:12px;box-shadow:0 4px 16px #0003;overflow:hidden}
+.layers button{border:0;background:none;min-height:40px;padding:0 14px;font-size:14px;font-weight:600}
+.layers button[aria-pressed=true]{background:var(--blue);color:#fff}
+.strip{position:sticky;top:0;z-index:600;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;padding:10px max(4vw,12px)}
+.chip{flex:none;scroll-snap-align:start;min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:15px;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.chip i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.wrap{max-width:820px;margin:0 auto;padding:0 max(4vw,16px) 80px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mute);padding:14px 0 4px}
+.legend span{display:flex;align-items:center;gap:6px}
+.dot{width:12px;height:12px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #0002;display:inline-block}
+.day{padding:26px 0;border-bottom:1px solid var(--line)}
+.meta{font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:2px 12px}
+.meta b{color:var(--ink);font-weight:600}
+.day h2{font-size:clamp(26px,5vw,34px);margin:6px 0 8px}
+.day h2 button{all:unset;cursor:pointer}
+.story p{margin:0 0 12px;font-size:17px}
+.pending{color:var(--mute);font-style:italic}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px;margin-top:12px}
+.grid button{padding:0;border:0;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--line);position:relative}
+.grid img{width:100%;height:100%;object-fit:cover;display:block}
+.grid .tag{position:absolute;left:6px;bottom:6px;width:10px;height:10px;border-radius:50%;border:2px solid #fff}
+.more{margin-top:10px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600}
+.empty{padding:40px 0;color:var(--mute);text-align:center}
+.foot{font-size:13px;color:var(--mute);padding:24px 0}
+.nightpin{background:var(--ink);color:var(--bg);border:2px solid #fff;border-radius:50%;width:26px!important;height:26px!important;display:flex;align-items:center;justify-content:center;font:600 13px "Instrument Sans",sans-serif;box-shadow:0 2px 8px #0005}
+.lb{position:fixed;inset:0;z-index:2000;background:#05081cf2;color:#fff;display:none;flex-direction:column}
+.lb.on{display:flex}
+.lb .bar{display:flex;align-items:center;gap:8px;padding:10px 12px}
+.lb .bar .t{flex:1;font-size:14px;color:#cfd5f5}
+.lb button.x{min-height:44px;min-width:44px;border-radius:12px;border:1px solid #ffffff33;background:none;color:#fff;font-size:15px;padding:0 12px}
+.lb .rail{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory}
+.lb figure{flex:0 0 100%;scroll-snap-align:center;margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 8px}
+.lb img{max-width:100%;max-height:calc(100vh - 170px);object-fit:contain;border-radius:6px}
+.lb figcaption{font-size:14px;color:#cfd5f5;padding:10px 6px;text-align:center;max-width:640px}
+.lb .nav{display:flex;justify-content:center;gap:10px;padding:0 0 16px}
+.leaflet-container{font-family:"Instrument Sans",system-ui,sans-serif}
+@media(prefers-color-scheme:dark){.leaflet-tile-pane{filter:brightness(.82) contrast(1.05)}}
+</style>
+</head>
+<body>
+<div class="mapwrap">
+  <div id="map" aria-label="Mapa cesty"></div>
+  <div class="badge"><h1 id="ttl">Maroko 2026</h1><div class="sub" id="sub">Načítám…</div></div>
+  <div class="layers"><button id="lMap" aria-pressed="true">Mapa</button><button id="lSat" aria-pressed="false">Satelit</button></div>
+</div>
+<nav class="strip" id="strip" aria-label="Dny"></nav>
+<main class="wrap">
+  <div class="legend" id="legend"></div>
+  <div id="content"><div class="empty">Načítám deník…</div></div>
+  <div class="foot" id="foot"></div>
+</main>
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Fotka">
+  <div class="bar"><span class="t" id="lbT"></span><button class="x" id="lbClose">Zavřít</button></div>
+  <div class="rail" id="rail"></div>
+  <div class="nav"><button class="x" id="lbPrev">Předchozí</button><button class="x" id="lbMap">Na mapě</button><button class="x" id="lbNext">Další</button></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COLORS = ['#2547c9','#e2553f','#1f9e74','#c2407a','#e08a00','#6a4bc4','#0e8fb0','#9a6b1e','#d64545','#3d7a2a','#b0428f','#2f6f9f'];
+const dayColor = n => COLORS[(n - 1) % COLORS.length];
+const fmtDay = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('cs-CZ', {weekday: 'long', day: 'numeric', month: 'long'}); };
+const fmtTime = p => { const d = new Date(p.t + p.tz * 1000); return d.toISOString().slice(11, 16); };
+const plural = (n, a, b, c) => n === 1 ? a : n >= 2 && n <= 4 ? b : c;
+const LOC = {gps: 'poloha z GPS', time: 'poloha dopočtená podle času', approx: 'poloha jen přibližná', none: 'bez polohy'};
+
+let trip = null, sel = 0, map, routeLayer, photoLayer, nightLayer, lbList = [], lbIdx = 0, expanded = {};
+const albums = {};
+
+map = L.map('map', {zoomControl: true, preferCanvas: true, worldCopyJump: true}).setView([33.5, -6], 5);
+const base = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '&copy; OpenStreetMap'}).addTo(map);
+const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom: 19, attribution: 'Esri, Maxar, Earthstar Geographics'});
+$('#lMap').onclick = () => { map.removeLayer(sat); base.addTo(map); $('#lMap').setAttribute('aria-pressed', true); $('#lSat').setAttribute('aria-pressed', false); };
+$('#lSat').onclick = () => { map.removeLayer(base); sat.addTo(map); $('#lSat').setAttribute('aria-pressed', true); $('#lMap').setAttribute('aria-pressed', false); };
+routeLayer = L.layerGroup().addTo(map); photoLayer = L.layerGroup().addTo(map); nightLayer = L.layerGroup().addTo(map);
+
+function drawMap() {
+  routeLayer.clearLayers(); photoLayer.clearLayers(); nightLayer.clearLayers();
+  const bounds = [];
+  for (const d of trip.days) {
+    const on = !sel || d.n === sel;
+    if (d.route.length > 1) {
+      const pl = L.polyline(d.route, {color: dayColor(d.n), weight: on && sel ? 6 : 4, opacity: on ? .92 : .25, lineCap: 'round'}).addTo(routeLayer);
+      pl.on('click', () => go(d.n));
+      if (on) bounds.push(...d.route);
+    }
+    for (const id of d.photos) {
+      const p = trip.photos[id]; if (!p || p.lat == null) continue;
+      const m = L.circleMarker([p.lat, p.lng], {radius: on ? 6 : 4, color: '#fff', weight: 2, dashArray: p.loc === 'approx' ? '2 3' : null, fillColor: (albums[p.a] || {}).color || '#2547c9', fillOpacity: on ? .95 : .3, opacity: on ? 1 : .4}).addTo(photoLayer);
+      m.on('click', () => openLb(d.photos, d.photos.indexOf(id)));
+      if (on) bounds.push([p.lat, p.lng]);
+    }
+    if (d.sleep) {
+      const icon = L.divIcon({className: 'nightpin', html: String(d.n), iconSize: [26, 26]});
+      L.marker([d.sleep.lat, d.sleep.lng], {icon, opacity: on ? 1 : .45, title: 'Noc ' + d.n}).addTo(nightLayer)
+        .bindPopup(`<b>Noc ${d.n}</b><br>${esc(d.sleep.name || 'místo na spaní')}${d.sleep.auto ? '<br><small>odhad podle poslední fotky dne</small>' : ''}`);
+      if (on) bounds.push([d.sleep.lat, d.sleep.lng]);
+    }
+  }
+  if (bounds.length) map.fitBounds(bounds, {padding: [40, 40], maxZoom: 14});
+}
+
+function thumbs(ids) {
+  return ids.map((id, i) => { const p = trip.photos[id]; return `<button data-ids="${esc(ids.join(','))}" data-i="${i}" aria-label="Fotka"><img loading="lazy" src="t/${esc(id)}.jpg" alt=""><span class="tag" style="background:${esc((albums[p.a] || {}).color || '#999')}"></span></button>`; }).join('');
+}
+
+function dayHtml(d, full) {
+  const ids = d.photos, lim = full || expanded[d.n] ? ids.length : 12;
+  const paras = d.story ? d.story.split(/\n\s*\n/) : [];
+  return `<article class="day" id="den-${d.n}">
+    <div class="meta"><b style="color:${dayColor(d.n)}">Den ${d.n}</b><span>${esc(fmtDay(d.key))}</span><span>${ids.length} ${plural(ids.length, 'fotka', 'fotky', 'fotek')}</span></div>
+    <h2><button data-go="${d.n}">${esc(d.title || (d.n === 1 ? 'Vylodění v Maroku' : fmtDay(d.key)))}</button></h2>
+    ${d.sleep ? `<div class="meta">Spali jsme: <b>${esc(d.sleep.name || 'místo na mapě')}</b></div>` : ''}
+    <div class="story">${paras.length ? paras.map(p => `<p>${esc(p)}</p>`).join('') : `<p class="pending">Zápis tohoto dne se dopíše večer.</p>`}</div>
+    ${ids.length ? `<div class="grid">${thumbs(ids.slice(0, lim))}</div>${ids.length > lim ? `<button class="more" data-more="${d.n}">Ukázat všech ${ids.length} fotek</button>` : ''}` : ''}
+  </article>`;
+}
+
+function render() {
+  const days = trip.days, n = Object.keys(trip.photos).length, nights = days.filter(d => d.sleep).length;
+  $('#ttl').textContent = sel ? `Den ${sel}` : trip.title;
+  const sd = days.find(d => d.n === sel);
+  $('#sub').textContent = sel && sd ? `${fmtDay(sd.key)} · ${sd.photos.length} ${plural(sd.photos.length, 'fotka', 'fotky', 'fotek')}` : `${days.length} ${plural(days.length, 'den', 'dny', 'dní')} · ${n} fotek · ${nights} ${plural(nights, 'noc', 'noci', 'nocí')}`;
+  $('#strip').innerHTML = `<button class="chip" data-go="0" aria-pressed="${!sel}">Celá cesta</button>` +
+    days.map(d => `<button class="chip" data-go="${d.n}" aria-pressed="${d.n === sel}"><i style="background:${dayColor(d.n)}"></i>Den ${d.n}</button>`).join('');
+  const act = $('#strip [aria-pressed=true]'); if (act) act.scrollIntoView({inline: 'center', block: 'nearest'});
+  $('#legend').innerHTML = trip.albums.filter(a => Object.values(trip.photos).some(p => p.a === a.key)).map(a => `<span><i class="dot" style="background:${esc(a.color)}"></i>${esc(a.name)}</span>`).join('') +
+    `<span><i class="dot" style="background:var(--ink)"></i>Kde jsme spali</span>`;
+  $('#content').innerHTML = !days.length ? '<div class="empty">Zatím tu nejsou žádné fotky.</div>'
+    : sel ? (sd ? dayHtml(sd, true) : '') : days.slice().reverse().map(d => dayHtml(d, false)).join('');
+  $('#foot').textContent = 'Aktualizováno ' + new Date(trip.updated).toLocaleString('cs-CZ') + ' · fotky se doplňují ze sdílených alb každou hodinu';
+  drawMap();
+}
+
+function go(n) { location.hash = n ? 'den-' + n : 'cesta'; }
+function route() {
+  const m = location.hash.match(/^#den-(\d+)$/);
+  sel = m ? Number(m[1]) : 0;
+  if (trip) { render(); if (sel) $('.mapwrap').scrollIntoView({block: 'start'}); }
+}
+addEventListener('hashchange', route);
+
+document.addEventListener('click', e => {
+  const g = e.target.closest('[data-go]'); if (g) { go(Number(g.dataset.go)); return; }
+  const mo = e.target.closest('[data-more]'); if (mo) { expanded[mo.dataset.more] = true; render(); return; }
+  const t = e.target.closest('[data-ids]'); if (t) openLb(t.dataset.ids.split(','), Number(t.dataset.i));
+});
+
+/* lightbox */
+function openLb(ids, i) {
+  lbList = ids; lbIdx = i;
+  $('#rail').innerHTML = ids.map(id => { const p = trip.photos[id] || {}; const a = albums[p.a] || {};
+    return `<figure><img loading="lazy" src="p/${esc(id)}.jpg" alt=""><figcaption>${p.c ? esc(p.c) + '<br>' : ''}${esc(a.name || '')} · ${esc(fmtTime(p))} · ${esc(LOC[p.loc] || '')}</figcaption></figure>`; }).join('');
+  $('#lb').classList.add('on'); document.body.style.overflow = 'hidden';
+  requestAnimationFrame(() => { $('#rail').scrollTo({left: lbIdx * $('#rail').clientWidth}); lbTitle(); });
+}
+function lbTitle() { $('#lbT').textContent = `${lbIdx + 1} / ${lbList.length}`; }
+function lbGo(d) { lbIdx = Math.max(0, Math.min(lbList.length - 1, lbIdx + d)); $('#rail').scrollTo({left: lbIdx * $('#rail').clientWidth, behavior: 'smooth'}); lbTitle(); }
+function closeLb() { $('#lb').classList.remove('on'); document.body.style.overflow = ''; }
+$('#rail').addEventListener('scroll', () => { const i = Math.round($('#rail').scrollLeft / Math.max(1, $('#rail').clientWidth)); if (i !== lbIdx) { lbIdx = i; lbTitle(); } }, {passive: true});
+$('#lbClose').onclick = closeLb; $('#lbPrev').onclick = () => lbGo(-1); $('#lbNext').onclick = () => lbGo(1);
+$('#lbMap').onclick = () => { const p = trip.photos[lbList[lbIdx]]; closeLb(); if (p && p.lat != null) { $('.mapwrap').scrollIntoView({block: 'start'}); map.setView([p.lat, p.lng], 15); } };
+addEventListener('keydown', e => { if (!$('#lb').classList.contains('on')) return; if (e.key === 'Escape') closeLb(); if (e.key === 'ArrowLeft') lbGo(-1); if (e.key === 'ArrowRight') lbGo(1); });
+
+fetch('trip.json?' + Date.now()).then(r => r.json()).then(t => {
+  trip = t; t.albums.forEach(a => albums[a.key] = a); route();
+}).catch(() => { $('#content').innerHTML = '<div class="empty">Deník se nepodařilo načíst.</div>'; $('#sub').textContent = ''; });
+}
+</script>
+</body>
+</html>

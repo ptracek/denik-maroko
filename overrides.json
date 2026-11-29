@@ -1,0 +1,4 @@
+{
+  "_napoveda": "Ruční opravy. Klíč je datum dne (RRRR-MM-DD). Příklad: \"2026-11-29\": {\"sleep_name\": \"Kemp Chefchaouen\", \"sleep_lat\": 35.17, \"sleep_lng\": -5.26}. Smazat noc: \"sleep\": false.",
+  "days": {}
+}

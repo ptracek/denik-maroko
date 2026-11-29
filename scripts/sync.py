@@ -1,0 +1,290 @@
+"""Sync the trip's shared iCloud albums into the static diary site.
+
+Reads albums.json, overrides.json and data/stories.json; writes web-sized photos
+to site/p (large) and site/t (thumbnails), keeps state in data/photos.json and
+writes site/trip.json, which the page renders.
+"""
+import base64, hashlib, io, json, math, os, plistlib, sys, time, urllib.parse, urllib.request
+from datetime import date, datetime, timedelta, timezone
+
+from PIL import Image, ImageOps
+try:
+    import pillow_heif
+    pillow_heif.register_heif_opener()
+except ImportError:
+    pass
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+P = lambda *a: os.path.join(ROOT, *a)
+C = "com.apple.photos.cloud"
+H = {"Origin": "https://photos.icloud.com", "Referer": "https://photos.icloud.com/",
+     "Content-Type": "text/plain", "User-Agent": "denik-maroko/1.0 (github.com/ptracek/denik-maroko)"}
+LARGE, THUMB = 1600, 480
+MAX_INTERP_GAP = 2 * 3600 * 1000   # interpolate camera photos only between GPS points this close
+NEAR = 3 * 3600 * 1000             # nearest GPS point within this counts as "close"
+
+
+def load(path, default):
+    try:
+        with open(P(path), encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return default
+
+
+def save(path, obj):
+    os.makedirs(os.path.dirname(P(path)), exist_ok=True)
+    tmp = P(path) + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(obj, f, ensure_ascii=False, indent=1, sort_keys=True)
+    os.replace(tmp, P(path))
+
+
+def post(url, params, body):
+    req = urllib.request.Request(url + "?" + urllib.parse.urlencode(params), data=json.dumps(body).encode(), headers=H)
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.loads(r.read())
+
+
+def val(rec, k):
+    return ((rec or {}).get("fields", {}).get(k) or {}).get("value")
+
+
+def b64text(v):
+    if not v:
+        return ""
+    try:
+        return base64.b64decode(v).decode("utf-8")
+    except Exception:
+        return ""
+
+
+def list_album(token):
+    r = post(f"https://ckdatabasews.icloud.com/database/1/{C}/production/public/records/resolve",
+             {"remapEnums": "true", "sharing_url_key": token}, {"shortGUIDs": [{"value": token}]})["results"][0]
+    if "anonymousPublicAccess" not in r:
+        raise RuntimeError(f"album {token} není veřejné: {r.get('reason')}")
+    acc = r["anonymousPublicAccess"]
+    part = acc["databasePartition"].replace(":443", "")
+    recs, marker = [], None
+    while True:
+        body = {"query": {"recordType": "CPLAssetAndMasterByAssetDateWithoutHiddenOrDeleted", "filterBy": [
+            {"fieldName": "startRank", "comparator": "EQUALS", "fieldValue": {"type": "INT64", "value": 0}},
+            {"fieldName": "direction", "comparator": "EQUALS", "fieldValue": {"type": "STRING", "value": "ASCENDING"}}]},
+            "zoneID": r["zoneID"], "resultsLimit": 200}
+        if marker:
+            body["continuationMarker"] = marker
+        d = post(part + f"/database/1/{C}/production/shared/records/query",
+                 {"remapEnums": "true", "sharing_url_key": token, "publicAccessAuthToken": acc["token"]}, body)
+        recs += d.get("records", [])
+        marker = d.get("continuationMarker")
+        if not marker:
+            break
+    masters = {x["recordName"]: x for x in recs if x.get("recordType") == "CPLMaster"}
+    out = []
+    for a in recs:
+        if a.get("recordType") != "CPLAsset" or a.get("deleted") or val(a, "isHidden"):
+            continue
+        m = masters.get((val(a, "masterRef") or {}).get("recordName"))
+        if not m or str(val(m, "itemType") or "").startswith(("com.apple.quicktime", "public.mpeg", "public.movie", "public.avi")):
+            continue
+        res = None
+        for rec, key in ((a, "resJPEGMedRes"), (m, "resJPEGMedRes"), (a, "resJPEGFullRes"), (m, "resOriginalRes")):
+            v = val(rec, key)
+            if v and v.get("downloadURL"):
+                res = v
+                break
+        if not res:
+            continue
+        lat = lng = None
+        if val(a, "locationEnc"):
+            try:
+                loc = plistlib.loads(base64.b64decode(val(a, "locationEnc")))
+                lat, lng = float(loc["lat"]), float(loc["lon"])
+            except Exception:
+                pass
+        taken = val(a, "assetDate") or val(m, "originalCreationDate")
+        if not taken:
+            continue
+        out.append({
+            "rid": a["recordName"], "url": res["downloadURL"].replace("${f}", "image"),
+            "checksum": res.get("fileChecksum", ""), "t": int(taken), "tz": int(val(a, "timeZoneOffset") or 0),
+            "lat": lat, "lng": lng, "file": b64text(val(m, "filenameEnc")),
+            "caption": b64text(val(a, "captionEnc")),
+        })
+    return out
+
+
+def make_images(url, pid):
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": H["User-Agent"]}), timeout=120) as r:
+        raw = r.read()
+    im = ImageOps.exif_transpose(Image.open(io.BytesIO(raw))).convert("RGB")
+    w, h = im.size
+    for folder, size, q in (("p", LARGE, 82), ("t", THUMB, 78)):
+        c = im.copy()
+        c.thumbnail((size, size), Image.LANCZOS)
+        os.makedirs(P("site", folder), exist_ok=True)
+        c.save(P("site", folder, pid + ".jpg"), "JPEG", quality=q, optimize=True, progressive=True)  # no EXIF kept
+    return w, h
+
+
+def day_key(t_ms, tz_s, start_hour):
+    local = datetime.fromtimestamp(t_ms / 1000, tz=timezone.utc) + timedelta(seconds=tz_s) - timedelta(hours=start_hour)
+    return local.date().isoformat()
+
+
+def dist_m(a, b):
+    la1, lo1, la2, lo2 = map(math.radians, (a[0], a[1], b[0], b[1]))
+    x = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+    return 6371000 * 2 * math.asin(math.sqrt(x))
+
+
+def geotag(photos):
+    """Give photos without GPS a position from GPS photos taken around the same time."""
+    anchors = sorted((p["t"], p["lat"], p["lng"]) for p in photos.values() if p.get("gps"))
+    ts = [a[0] for a in anchors]
+    import bisect
+    for p in photos.values():
+        if p.get("gps"):
+            p["loc"] = "gps"
+            continue
+        p["lat"] = p["lng"] = None
+        p["loc"] = "none"
+        if not anchors:
+            continue
+        t = p["t"] + p.get("offset_ms", 0)
+        i = bisect.bisect_left(ts, t)
+        before = anchors[i - 1] if i > 0 else None
+        after = anchors[i] if i < len(anchors) else None
+        if before and after and after[0] - before[0] <= MAX_INTERP_GAP:
+            f = 0 if after[0] == before[0] else (t - before[0]) / (after[0] - before[0])
+            p["lat"] = before[1] + (after[1] - before[1]) * f
+            p["lng"] = before[2] + (after[2] - before[2]) * f
+            p["loc"] = "time"
+        else:
+            near = min((a for a in (before, after) if a), key=lambda a: abs(a[0] - t))
+            p["lat"], p["lng"] = near[1], near[2]
+            p["loc"] = "time" if abs(near[0] - t) <= NEAR else "approx"
+
+
+def reverse_geocode(lat, lng, cache):
+    key = f"{lat:.3f},{lng:.3f}"
+    if key in cache:
+        return cache[key]
+    name = ""
+    try:
+        url = "https://nominatim.openstreetmap.org/reverse?" + urllib.parse.urlencode(
+            {"lat": lat, "lon": lng, "format": "jsonv2", "zoom": 14, "accept-language": "cs"})
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": H["User-Agent"]}), timeout=30) as r:
+            d = json.loads(r.read())
+        a = d.get("address", {})
+        name = a.get("village") or a.get("town") or a.get("city") or a.get("hamlet") or a.get("suburb") or a.get("municipality") or a.get("county") or a.get("state") or ""
+        country = a.get("country")
+        if name and country:
+            name = f"{name}, {country}"
+        time.sleep(1.1)
+    except Exception as e:
+        print("reverse geocode failed", key, e)
+        return ""
+    cache[key] = name
+    return name
+
+
+def build(cfg, photos, overrides, stories, places):
+    start = date.fromisoformat(cfg["start"])
+    by_day = {}
+    for pid, p in photos.items():
+        by_day.setdefault(p["day"], []).append(pid)
+    keys = sorted(k for k in by_day if date.fromisoformat(k) >= start)
+    if keys:
+        last = date.fromisoformat(keys[-1])
+        keys = [(start + timedelta(days=i)).isoformat() for i in range((last - start).days + 1)]
+    days, prev_sleep = [], None
+    for k in keys:
+        ids = sorted(by_day.get(k, []), key=lambda i: photos[i]["t"])
+        ov = overrides.get("days", {}).get(k, {})
+        gps_pts = [(photos[i]["lat"], photos[i]["lng"]) for i in ids if photos[i]["loc"] == "gps"]
+        sleep = None
+        if ov.get("sleep") is not False:
+            if ov.get("sleep_lat") is not None:
+                sleep = {"lat": ov["sleep_lat"], "lng": ov["sleep_lng"], "auto": False}
+            elif gps_pts:
+                sleep = {"lat": gps_pts[-1][0], "lng": gps_pts[-1][1], "auto": True}
+            if sleep:
+                sleep["name"] = ov.get("sleep_name") or reverse_geocode(sleep["lat"], sleep["lng"], places)
+        route = ([prev_sleep] if prev_sleep else []) + gps_pts + ([(sleep["lat"], sleep["lng"])] if sleep else [])
+        slim = []
+        for pt in route:
+            if not slim or dist_m(slim[-1], pt) > 150:
+                slim.append(pt)
+        if sleep and slim and slim[-1] != (sleep["lat"], sleep["lng"]):
+            slim.append((sleep["lat"], sleep["lng"]))
+        st = stories.get(k, {})
+        days.append({"key": k, "n": (date.fromisoformat(k) - start).days + 1, "photos": ids,
+                     "route": [[round(a, 5), round(b, 5)] for a, b in slim], "sleep": sleep,
+                     "title": ov.get("title") or st.get("title", ""), "story": ov.get("story") or st.get("text", "")})
+        if sleep:
+            prev_sleep = (sleep["lat"], sleep["lng"])
+    out_photos = {pid: {"a": p["album"], "t": p["t"], "tz": p["tz"], "lat": None if p["lat"] is None else round(p["lat"], 5),
+                        "lng": None if p["lng"] is None else round(p["lng"], 5), "loc": p["loc"], "w": p["w"], "h": p["h"],
+                        "c": p.get("caption", "")} for pid, p in photos.items()}
+    return {"title": cfg.get("title", "Cestovní deník"), "start": cfg["start"], "updated": int(time.time() * 1000),
+            "albums": [{"key": a["key"], "name": a["name"], "color": a["color"]} for a in cfg["albums"]],
+            "days": days, "photos": out_photos}
+
+
+def main():
+    cfg = load("albums.json", {})
+    overrides = load("overrides.json", {})
+    stories = load("data/stories.json", {})
+    places = load("data/places.json", {})
+    photos = load("data/photos.json", {})
+    seen, failed_albums = set(), set()
+    for alb in cfg["albums"]:
+        if not alb.get("token"):
+            continue
+        try:
+            items = list_album(alb["token"])
+        except Exception as e:
+            print("ALBUM FAILED", alb["key"], e)
+            failed_albums.add(alb["key"])
+            continue
+        print(alb["key"], len(items), "photos")
+        for it in items:
+            pid = hashlib.sha1((alb["key"] + ":" + it["rid"]).encode()).hexdigest()[:16]
+            seen.add(pid)
+            old = photos.get(pid)
+            fresh = not old or old.get("checksum") != it["checksum"] or not os.path.exists(P("site", "p", pid + ".jpg"))
+            if fresh:
+                try:
+                    w, h = make_images(it["url"], pid)
+                except Exception as e:
+                    print("download failed", pid, e)
+                    if not old:
+                        seen.discard(pid)
+                    continue
+            else:
+                w, h = old["w"], old["h"]
+            gps = it["lat"] is not None
+            photos[pid] = {"album": alb["key"], "rid": it["rid"], "checksum": it["checksum"], "t": it["t"], "tz": it["tz"],
+                           "gps": gps, "lat": it["lat"], "lng": it["lng"], "w": w, "h": h, "file": it["file"],
+                           "caption": it["caption"], "offset_ms": int(alb.get("clock_offset_min", 0)) * 60000,
+                           "day": day_key(it["t"] + int(alb.get("clock_offset_min", 0)) * 60000, it["tz"], cfg.get("day_starts_hour", 4))}
+    for pid in list(photos):
+        if pid not in seen and photos[pid]["album"] not in failed_albums:
+            for folder in ("p", "t"):
+                try:
+                    os.remove(P("site", folder, pid + ".jpg"))
+                except FileNotFoundError:
+                    pass
+            del photos[pid]
+    geotag(photos)
+    save("data/photos.json", photos)
+    trip = build(cfg, photos, overrides, stories, places)
+    save("data/places.json", places)
+    save("site/trip.json", trip)
+    print("days", len(trip["days"]), "photos", len(photos))
+
+
+if __name__ == "__main__":
+    main()

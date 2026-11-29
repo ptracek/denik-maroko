@@ -42,6 +42,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .meta b{color:var(--ink);font-weight:600}
 .day h2{font-size:clamp(26px,5vw,34px);margin:6px 0 8px}
 .day h2 button{all:unset;cursor:pointer}
+.wake a{color:var(--blue);text-decoration-thickness:1px;text-underline-offset:2px}
 .story p{margin:0 0 12px;font-size:17px}
 .pending{color:var(--mute);font-style:italic}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px;margin-top:12px}
@@ -90,7 +91,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const COLORS = ['#2547c9','#e2553f','#1f9e74','#c2407a','#e08a00','#6a4bc4','#0e8fb0','#9a6b1e','#d64545','#3d7a2a','#b0428f','#2f6f9f'];
-const dayColor = n => COLORS[(n - 1) % COLORS.length];
+const dayColor = n => n < 0 ? '#8a8fa8' : COLORS[(n - 1) % COLORS.length];
 const fmtDay = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('cs-CZ', {weekday: 'long', day: 'numeric', month: 'long'}); };
 const fmtTime = p => { const d = new Date(p.t + p.tz * 1000); return d.toISOString().slice(11, 16); };
 const plural = (n, a, b, c) => n === 1 ? a : n >= 2 && n <= 4 ? b : c;
@@ -123,15 +124,21 @@ function drawMap() {
       m.on('click', () => openLb(d.photos, d.photos.indexOf(id)));
       if (on) bounds.push([p.lat, p.lng]);
     }
-    if (d.sleep) {
+    if (d.wake && d.wake.lat != null) {
       const icon = L.divIcon({className: 'nightpin', html: String(d.n), iconSize: [26, 26]});
-      L.marker([d.sleep.lat, d.sleep.lng], {icon, opacity: on ? 1 : .45, title: 'Noc ' + d.n}).addTo(nightLayer)
-        .bindPopup(`<b>Noc ${d.n}</b><br>${esc(d.sleep.name || 'místo na spaní')}${d.sleep.auto ? '<br><small>odhad podle poslední fotky dne</small>' : ''}`);
-      if (on) bounds.push([d.sleep.lat, d.sleep.lng]);
+      L.marker([d.wake.lat, d.wake.lng], {icon, opacity: on ? 1 : .45, title: 'Probuzení, den ' + d.n}).addTo(nightLayer)
+        .bindPopup(`<b>Den ${d.n} – probuzení</b><br>${wakeHtml(d.wake)}`);
+      if (on) bounds.push([d.wake.lat, d.wake.lng]);
     }
   }
   if (bounds.length) map.fitBounds(bounds, {padding: [40, 40], maxZoom: 14});
 }
+
+function wakeHtml(w) {
+  const name = esc(w.name || 'místo na spaní');
+  return w.url && /^https:\/\//.test(w.url) ? `<a href="${esc(w.url)}" target="_blank" rel="noopener">${name}</a>` : name;
+}
+function defTitle(d) { return d.n === 1 ? 'Vylodění v Maroku' : d.n < 0 ? 'Cesta k moři' : fmtDay(d.key); }
 
 function thumbs(ids) {
   return ids.map((id, i) => { const p = trip.photos[id]; return `<button data-ids="${esc(ids.join(','))}" data-i="${i}" aria-label="Fotka"><img loading="lazy" src="t/${esc(id)}.jpg" alt=""><span class="tag" style="background:${esc((albums[p.a] || {}).color || '#999')}"></span></button>`; }).join('');
@@ -142,23 +149,23 @@ function dayHtml(d, full) {
   const paras = d.story ? d.story.split(/\n\s*\n/) : [];
   return `<article class="day" id="den-${d.n}">
     <div class="meta"><b style="color:${dayColor(d.n)}">Den ${d.n}</b><span>${esc(fmtDay(d.key))}</span><span>${ids.length} ${plural(ids.length, 'fotka', 'fotky', 'fotek')}</span></div>
-    <h2><button data-go="${d.n}">${esc(d.title || (d.n === 1 ? 'Vylodění v Maroku' : fmtDay(d.key)))}</button></h2>
-    ${d.sleep ? `<div class="meta">Spali jsme: <b>${esc(d.sleep.name || 'místo na mapě')}</b></div>` : ''}
+    <h2><button data-go="${d.n}">${esc(d.title || defTitle(d))}</button></h2>
+    ${d.wake ? `<div class="meta wake">Probuzení: <b>${wakeHtml(d.wake)}</b></div>` : ''}
     <div class="story">${paras.length ? paras.map(p => `<p>${esc(p)}</p>`).join('') : `<p class="pending">Zápis tohoto dne se dopíše večer.</p>`}</div>
     ${ids.length ? `<div class="grid">${thumbs(ids.slice(0, lim))}</div>${ids.length > lim ? `<button class="more" data-more="${d.n}">Ukázat všech ${ids.length} fotek</button>` : ''}` : ''}
   </article>`;
 }
 
 function render() {
-  const days = trip.days, n = Object.keys(trip.photos).length, nights = days.filter(d => d.sleep).length;
+  const days = trip.days, n = Object.keys(trip.photos).length, nights = days.filter(d => d.n > 0).length;
   $('#ttl').textContent = sel ? `Den ${sel}` : trip.title;
   const sd = days.find(d => d.n === sel);
-  $('#sub').textContent = sel && sd ? `${fmtDay(sd.key)} · ${sd.photos.length} ${plural(sd.photos.length, 'fotka', 'fotky', 'fotek')}` : `${days.length} ${plural(days.length, 'den', 'dny', 'dní')} · ${n} fotek · ${nights} ${plural(nights, 'noc', 'noci', 'nocí')}`;
+  $('#sub').textContent = sel && sd ? `${fmtDay(sd.key)} · ${sd.photos.length} ${plural(sd.photos.length, 'fotka', 'fotky', 'fotek')}` : `${nights} ${plural(nights, 'den', 'dny', 'dní')} v Maroku · ${n} fotek`;
   $('#strip').innerHTML = `<button class="chip" data-go="0" aria-pressed="${!sel}">Celá cesta</button>` +
     days.map(d => `<button class="chip" data-go="${d.n}" aria-pressed="${d.n === sel}"><i style="background:${dayColor(d.n)}"></i>Den ${d.n}</button>`).join('');
   const act = $('#strip [aria-pressed=true]'); if (act) act.scrollIntoView({inline: 'center', block: 'nearest'});
   $('#legend').innerHTML = trip.albums.filter(a => Object.values(trip.photos).some(p => p.a === a.key)).map(a => `<span><i class="dot" style="background:${esc(a.color)}"></i>${esc(a.name)}</span>`).join('') +
-    `<span><i class="dot" style="background:var(--ink)"></i>Kde jsme spali</span>`;
+    `<span><i class="dot" style="background:var(--ink)"></i>Kde jsme spali (číslo = den probuzení)</span>`;
   $('#content').innerHTML = !days.length ? '<div class="empty">Zatím tu nejsou žádné fotky.</div>'
     : sel ? (sd ? dayHtml(sd, true) : '') : days.slice().reverse().map(d => dayHtml(d, false)).join('');
   $('#foot').textContent = 'Aktualizováno ' + new Date(trip.updated).toLocaleString('cs-CZ') + ' · fotky se doplňují ze sdílených alb každou hodinu';
@@ -167,7 +174,7 @@ function render() {
 
 function go(n) { location.hash = n ? 'den-' + n : 'cesta'; }
 function route() {
-  const m = location.hash.match(/^#den-(\d+)$/);
+  const m = location.hash.match(/^#den-(-?\d+)$/);
   sel = m ? Number(m[1]) : 0;
   if (trip) { render(); if (sel) $('.mapwrap').scrollIntoView({block: 'start'}); }
 }

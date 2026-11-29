@@ -198,41 +198,117 @@ def reverse_geocode(lat, lng, cache):
     return name
 
 
+def parse_wakes(cfg, places):
+    """Read spani.txt: one line per day, "29.11. <park4night link or text>" = where we woke up that day."""
+    import re
+    start = date.fromisoformat(cfg["start"])
+    out = {}
+    try:
+        lines = open(P("spani.txt"), encoding="utf-8").read().splitlines()
+    except FileNotFoundError:
+        return out
+    for raw in lines:
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        m = re.match(r"(\d{4})-(\d{1,2})-(\d{1,2})\s+(.+)$", line) or re.match(r"(\d{1,2})\.\s*(\d{1,2})\.?(?:\s*(\d{4}))?\s+(.+)$", line)
+        if not m:
+            print("spani.txt: nerozumím řádku:", line)
+            continue
+        if "-" in line.split()[0]:
+            y, mo, d, rest = int(m.group(1)), int(m.group(2)), int(m.group(3)), m.group(4)
+        else:
+            d, mo, rest = int(m.group(1)), int(m.group(2)), m.group(4)
+            y = int(m.group(3)) if m.group(3) else start.year + (1 if mo < 6 <= start.month else 0)
+        try:
+            k = date(y, mo, d).isoformat()
+        except ValueError:
+            print("spani.txt: špatné datum:", line)
+            continue
+        rest = rest.strip()
+        url = re.search(r"https?://\S+", rest)
+        if url and "park4night" in url.group(0):
+            out[k] = park4night(url.group(0), places)
+        elif url:
+            out[k] = {"name": rest.replace(url.group(0), "").strip() or "odkaz", "url": url.group(0)}
+        else:
+            out[k] = {"name": rest}
+    return out
+
+
+def park4night(url, places):
+    import re
+    m = re.search(r"/(?:lieu|place)/(\d+)", url)
+    pid = m.group(1) if m else url
+    key = "p4n:" + pid
+    if key in places and isinstance(places[key], dict) and places[key].get("lat") is not None:
+        return dict(places[key])
+    info = {"name": "park4night #" + pid, "url": f"https://park4night.com/lieu/{pid}/" if m else url}
+    try:
+        req = urllib.request.Request(info["url"], headers={"User-Agent": "Mozilla/5.0 (Macintosh) denik-maroko/1.0", "Accept-Language": "cs,en"})
+        html = urllib.request.urlopen(req, timeout=40).read().decode("utf-8", "replace")
+        c = re.search(r"destination=(-?\d+\.\d+),(-?\d+\.\d+)", html) or re.search(r"(-?\d{1,2}\.\d{3,}),\s*(-?\d{1,3}\.\d{3,})\s*\(lat", html)
+        if c:
+            info["lat"], info["lng"] = float(c.group(1)), float(c.group(2))
+        t = re.search(r'<meta property="og:title" content="([^"]+)"', html) or re.search(r"<title>([^<]+)</title>", html)
+        if t:
+            import html as H_
+            name = H_.unescape(t.group(1)).strip()
+            name = re.sub(r"^\(\d+\)\s*", "", name)
+            name = re.split(r"\s+[-|·]\s+park4night", name, flags=re.I)[0].strip()
+            if name:
+                info["name"] = name
+    except Exception as e:
+        print("park4night failed", url, e)
+    if info.get("lat") is not None:
+        places[key] = info
+    return info
+
+
 def build(cfg, photos, overrides, stories, places):
     start = date.fromisoformat(cfg["start"])
+    wakes = parse_wakes(cfg, places)
     by_day = {}
     for pid, p in photos.items():
         by_day.setdefault(p["day"], []).append(pid)
-    keys = sorted(k for k in by_day if date.fromisoformat(k) >= start)
-    if keys:
-        last = date.fromisoformat(keys[-1])
-        keys = [(start + timedelta(days=i)).isoformat() for i in range((last - start).days + 1)]
-    days, prev_sleep = [], None
+    known = sorted(set(by_day) | set(wakes))
+    pre = [k for k in known if k < cfg["start"]]
+    keys = pre
+    post = [k for k in known if k >= cfg["start"]]
+    if post:
+        last = date.fromisoformat(post[-1])
+        keys = pre + [(start + timedelta(days=i)).isoformat() for i in range((last - start).days + 1)]
+
+    def num(k):
+        diff = (date.fromisoformat(k) - start).days
+        return diff + 1 if diff >= 0 else diff
+
+    def wake_pt(k):
+        w = wakes.get(k)
+        return (w["lat"], w["lng"]) if w and w.get("lat") is not None else None
+
+    days = []
     for k in keys:
         ids = sorted(by_day.get(k, []), key=lambda i: photos[i]["t"])
         ov = overrides.get("days", {}).get(k, {})
         gps_pts = [(photos[i]["lat"], photos[i]["lng"]) for i in ids if photos[i]["loc"] == "gps"]
-        sleep = None
-        if ov.get("sleep") is not False:
-            if ov.get("sleep_lat") is not None:
-                sleep = {"lat": ov["sleep_lat"], "lng": ov["sleep_lng"], "auto": False}
-            elif gps_pts:
-                sleep = {"lat": gps_pts[-1][0], "lng": gps_pts[-1][1], "auto": True}
-            if sleep:
-                sleep["name"] = ov.get("sleep_name") or clean_name(reverse_geocode(sleep["lat"], sleep["lng"], places))
-        route = ([prev_sleep] if prev_sleep else []) + gps_pts + ([(sleep["lat"], sleep["lng"])] if sleep else [])
+        nxt = (date.fromisoformat(k) + timedelta(days=1)).isoformat()
+        a, b = wake_pt(k), wake_pt(nxt)
+        route = ([a] if a else []) + gps_pts + ([b] if b else [])
         slim = []
         for pt in route:
             if not slim or dist_m(slim[-1], pt) > 150:
                 slim.append(pt)
-        if sleep and slim and slim[-1] != (sleep["lat"], sleep["lng"]):
-            slim.append((sleep["lat"], sleep["lng"]))
+        if b and slim and slim[-1] != b:
+            slim.append(b)
+        w = wakes.get(k)
+        wake = None
+        if w:
+            wake = {"name": w.get("name", ""), "url": w.get("url"), "lat": w.get("lat"), "lng": w.get("lng")}
         st = stories.get(k, {})
-        days.append({"key": k, "n": (date.fromisoformat(k) - start).days + 1, "photos": ids,
-                     "route": [[round(a, 5), round(b, 5)] for a, b in slim], "sleep": sleep,
+        days.append({"key": k, "n": num(k), "photos": ids,
+                     "route": [[round(x, 5), round(y, 5)] for x, y in slim], "wake": wake,
                      "title": ov.get("title") or st.get("title", ""), "story": ov.get("story") or st.get("text", "")})
-        if sleep:
-            prev_sleep = (sleep["lat"], sleep["lng"])
     out_photos = {pid: {"a": p["album"], "t": p["t"], "tz": p["tz"], "lat": None if p["lat"] is None else round(p["lat"], 5),
                         "lng": None if p["lng"] is None else round(p["lng"], 5), "loc": p["loc"], "w": p["w"], "h": p["h"],
                         "c": p.get("caption", "")} for pid, p in photos.items()}

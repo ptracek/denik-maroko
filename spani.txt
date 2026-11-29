@@ -1,0 +1,4 @@
+# Kde jsme se probudili. Jeden řádek = jeden den: datum a odkaz na park4night, nebo jen text.
+# Příklad: 30.11. https://park4night.com/lieu/12345/
+28.11. Trajekt Sète → Tanger Med
+29.11. https://park4night.com/lieu/14092/

@@ -1,14 +1,227 @@
 {
  "03czboPiNd-tR3t5gOkZZbe5w": {
-  "resolve": {
-   "shortGUID": {
-    "value": "03czboPiNd-tR3t5gOkZZbe5w",
-    "shouldFetchRootRecord": true
+  "title": "Maroko_denník",
+  "assets": 27,
+  "masters": 27,
+  "asset_fields": [
+   "addedDate",
+   "adjustmentRenderType",
+   "adjustmentSourceType",
+   "assetBatchId",
+   "assetDate",
+   "assetHDRType",
+   "assetSubtype",
+   "assetSubtypeV2",
+   "burstFlags",
+   "customRenderedValue",
+   "duration",
+   "facesVersion",
+   "isFavorite",
+   "isHidden",
+   "keywordsEnc",
+   "locationEnc",
+   "masterRef",
+   "mediaGroupId",
+   "mostRecentAddedDate",
+   "orientation",
+   "originalChoice",
+   "people",
+   "playCount",
+   "proxyBestResourceType",
+   "proxyExpectedVideoDurationEnc",
+   "proxyExpirationDate",
+   "proxyState",
+   "rating",
+   "recordModificationDate",
+   "shareCount",
+   "sharedSyncSharingStateEnc",
+   "timeZoneNameEnc",
+   "timeZoneOffset",
+   "trashReason",
+   "vidComplDispScale",
+   "vidComplDispValue",
+   "vidComplDurScale",
+   "vidComplDurValue",
+   "vidComplVisibilityState",
+   "viewCount",
+   "viewPresentationTypeEnc"
+  ],
+  "master_fields": [
+   "dataClassType",
+   "filenameEnc",
+   "fullSizeJPEGSource",
+   "importDate",
+   "importedBy",
+   "importedByBundleIdentifierEnc",
+   "importedByDisplayNameEnc",
+   "itemType",
+   "mediaMetaDataEnc",
+   "mediaMetaDataType",
+   "originalCreationDate",
+   "originalOrientation",
+   "proxyState",
+   "recordModificationDate",
+   "resOriginalFileSize",
+   "resOriginalFileType",
+   "resOriginalFingerprint",
+   "resOriginalHeight",
+   "resOriginalRes",
+   "resOriginalWidth",
+   "videoFrameRate"
+  ],
+  "samples": [
+   {
+    "file": "IMG_4023.HEIC",
+    "assetDate": 1795965615958,
+    "tz": 0,
+    "loc": {
+     "course": 45.325103779768405,
+     "speed": 0.19413179535387926,
+     "alt": 7.135906156729368,
+     "lon": -6.277633333333333,
+     "vertAcc": 0.0,
+     "lat": 34.87313833333333,
+     "timestamp": "2026-11-29 15:20:15",
+     "horzAcc": 11.969936063120663
+    },
+    "captionEnc": null,
+    "itemType": "public.heic",
+    "contributors": null,
+    "sizes": {}
    },
-   "reason": "Record not found",
-   "serverErrorCode": "NOT_FOUND",
-   "minimallyResolved": false,
-   "requireAppleLogin": false
-  }
+   {
+    "file": "IMG_4022.HEIC",
+    "assetDate": 1795960542332,
+    "tz": 0,
+    "loc": {
+     "course": 175.941665647548,
+     "speed": 7.3308333333333335,
+     "alt": 260.0,
+     "lon": -6.210661666666667,
+     "vertAcc": 0.0,
+     "lat": 34.885688333333334,
+     "timestamp": "2026-11-29 13:55:40",
+     "horzAcc": 10.0
+    },
+    "captionEnc": null,
+    "itemType": "public.heic",
+    "contributors": null,
+    "sizes": {}
+   },
+   {
+    "file": "IMG_4019.HEIC",
+    "assetDate": 1795955299844,
+    "tz": 0,
+    "loc": {
+     "course": 322.3801571709234,
+     "speed": 0.0,
+     "alt": -1.6415977476684849,
+     "lon": -6.036641666666666,
+     "vertAcc": 0.0,
+     "lat": 35.46738333333333,
+     "timestamp": "2026-11-29 12:28:19",
+     "horzAcc": 3.3710929853181075
+    },
+    "captionEnc": null,
+    "itemType": "public.heic",
+    "contributors": null,
+    "sizes": {}
+   },
+   {
+    "file": "IMG_4018.HEIC",
+    "assetDate": 1795955106160,
+    "tz": 0,
+    "loc": {
+     "course": 340.50576752440105,
+     "speed": 0.105555554231,
+     "alt": 3.8371961788060784,
+     "lon": -6.036622166666667,
+     "vertAcc": 0.0,
+     "lat": 35.467103333333334,
+     "timestamp": "2026-11-29 12:25:04",
+     "horzAcc": 8.703919077404223
+    },
+    "captionEnc": null,
+    "itemType": "public.heic",
+    "contributors": null,
+    "sizes": {}
+   },
+   {
+    "file": "IMG_4014.HEIC",
+    "assetDate": 1795952404313,
+    "tz": 0,
+    "loc": {
+     "course": 55.58215335292546,
+     "speed": 0.0,
+     "alt": 12.626044593008784,
+     "lon": -6.037586166666666,
+     "vertAcc": 0.0,
+     "lat": 35.46555,
+     "timestamp": "2026-11-29 11:40:03",
+     "horzAcc": 19.77157074453103
+    },
+    "captionEnc": null,
+    "itemType": "public.heic",
+    "contributors": null,
+    "sizes": {}
+   },
+   {
+    "file": "IMG_4010.HEIC",
+    "assetDate": 1795952226354,
+    "tz": 0,
+    "loc": {
+     "course": 137.57920837542474,
+     "speed": 1.2722222010274384,
+     "alt": 16.48602676412103,
+     "lon": -6.038608333333333,
+     "vertAcc": 0.0,
+     "lat": 35.46456166666667,
+     "timestamp": "2026-11-29 11:37:05",
+     "horzAcc": 14.003666764447052
+    },
+    "captionEnc": null,
+    "itemType": "public.heic",
+    "contributors": null,
+    "sizes": {}
+   },
+   {
+    "file": "IMG_4008.HEIC",
+    "assetDate": 1795952085790,
+    "tz": 0,
+    "loc": {
+     "course": 329.63818359375,
+     "speed": 0.0,
+     "alt": 12.386044591246904,
+     "lon": -6.039488833333333,
+     "vertAcc": 0.0,
+     "lat": 35.464686666666665,
+     "timestamp": "2026-11-29 11:34:44",
+     "horzAcc": 287.84806559057137
+    },
+    "captionEnc": null,
+    "itemType": "public.heic",
+    "contributors": null,
+    "sizes": {}
+   },
+   {
+    "file": "IMG_4005.HEIC",
+    "assetDate": 1795952049060,
+    "tz": 0,
+    "loc": {
+     "course": 75.15040588145199,
+     "speed": 0.0,
+     "alt": 12.386044591246904,
+     "lon": -6.039608333333334,
+     "vertAcc": 0.0,
+     "lat": 35.46456166666667,
+     "timestamp": "2026-11-29 11:34:06",
+     "horzAcc": 17.834387444366364
+    },
+    "captionEnc": null,
+    "itemType": "public.heic",
+    "contributors": null,
+    "sizes": {}
+   }
+  ]
  }
 }

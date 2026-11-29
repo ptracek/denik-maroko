@@ -1,5 +1,14 @@
 {
  "03czboPiNd-tR3t5gOkZZbe5w": {
-  "error": "KeyError('anonymousPublicAccess')"
+  "resolve": {
+   "shortGUID": {
+    "value": "03czboPiNd-tR3t5gOkZZbe5w",
+    "shouldFetchRootRecord": true
+   },
+   "reason": "Record not found",
+   "serverErrorCode": "NOT_FOUND",
+   "minimallyResolved": false,
+   "requireAppleLogin": false
+  }
  }
 }

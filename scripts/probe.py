@@ -68,6 +68,7 @@ def main(token):
     return res
 
 if __name__ == "__main__":
+    import os; os.makedirs("data", exist_ok=True)
     out = [main(t) for t in sys.argv[1:]]
     json.dump(out, open("data/probe.json", "w"), indent=1, default=str, ensure_ascii=False)
     print(json.dumps(out, indent=1, default=str, ensure_ascii=False)[:4000])

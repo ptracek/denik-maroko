@@ -236,13 +236,22 @@ def parse_wakes(cfg, places):
     return out
 
 
+def p4n_name(name):
+    import re
+    name = re.sub(r"^\s*park4night\s*[-–|·:]\s*", "", name or "", flags=re.I)
+    name = re.split(r"\s+[-–|·]\s+park4night", name, flags=re.I)[0]
+    return re.sub(r"^\(\d+\)\s*", "", name).strip()
+
+
 def park4night(url, places):
     import re
     m = re.search(r"/(?:lieu|place)/(\d+)", url)
     pid = m.group(1) if m else url
     key = "p4n:" + pid
     if key in places and isinstance(places[key], dict) and places[key].get("lat") is not None:
-        return dict(places[key])
+        info = dict(places[key])
+        info["name"] = p4n_name(info.get("name", ""))
+        return info
     info = {"name": "park4night #" + pid, "url": f"https://park4night.com/lieu/{pid}/" if m else url}
     try:
         req = urllib.request.Request(info["url"], headers={"User-Agent": "Mozilla/5.0 (Macintosh) denik-maroko/1.0", "Accept-Language": "cs,en"})
@@ -254,8 +263,7 @@ def park4night(url, places):
         if t:
             import html as H_
             name = H_.unescape(t.group(1)).strip()
-            name = re.sub(r"^\(\d+\)\s*", "", name)
-            name = re.split(r"\s+[-|·]\s+park4night", name, flags=re.I)[0].strip()
+            name = p4n_name(name)
             if name:
                 info["name"] = name
     except Exception as e:

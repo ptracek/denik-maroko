@@ -10,8 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: pip install pillow
-      - run: python scripts/discover.py
+      - run: true
+      - run: python scripts/probe.py 03czboPiNd-tR3t5gOkZZbe5w
       - run: |
           git config user.name "denik-bot"; git config user.email "bot@users.noreply.github.com"
           git add data/; git commit -m "probe result" || true; git push

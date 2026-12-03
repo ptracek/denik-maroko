@@ -172,11 +172,11 @@
  "5500556ab52e1a17": {
   "album": "iphone",
   "caption": "",
-  "checksum": "ATZtJnHly30rHJ672zzDV4wrnKau",
+  "checksum": "AZ54jk7jq/uMDC/N9uA3DulK8WV0",
   "day": "2026-11-29",
   "file": "IMG_4008.HEIC",
   "gps": true,
-  "h": 480,
+  "h": 2048,
   "lat": 35.464686666666665,
   "lng": -6.039488833333333,
   "loc": "gps",
@@ -184,16 +184,16 @@
   "rid": "B0E0B500-7A41-448E-827C-B30F6F012B71",
   "t": 1795952085790,
   "tz": 0,
-  "w": 360
+  "w": 1536
  },
  "5e066039c225394d": {
   "album": "iphone",
   "caption": "",
-  "checksum": "Ad4YI1IEerMGUT61n3YuoD4A3P2+",
+  "checksum": "AapRx4iQK+ebK3nYtUvnCR/Z7tmn",
   "day": "2026-11-29",
   "file": "IMG_4022.HEIC",
   "gps": true,
-  "h": 480,
+  "h": 2048,
   "lat": 34.885688333333334,
   "lng": -6.210661666666667,
   "loc": "gps",
@@ -201,7 +201,7 @@
   "rid": "EDACEFED-6B2B-4524-9169-71DB69DD3405",
   "t": 1795960542332,
   "tz": 0,
-  "w": 360
+  "w": 1536
  },
  "6ce0af1c4576a287": {
   "album": "iphone",
@@ -257,11 +257,11 @@
  "85e9eb2b7f408377": {
   "album": "iphone",
   "caption": "",
-  "checksum": "AdR3ikD7PDEe0OGj9yQYxtnE/KSM",
+  "checksum": "Aclfi3bmla+EwrdCJ1WtZ8QcpHPS",
   "day": "2026-11-29",
   "file": "IMG_4004.HEIC",
   "gps": true,
-  "h": 480,
+  "h": 2048,
   "lat": 35.464571666666664,
   "lng": -6.0397471666666664,
   "loc": "gps",
@@ -269,16 +269,16 @@
   "rid": "D603573E-C6A2-4C88-B011-78F7F2268B5C",
   "t": 1795952019288,
   "tz": 0,
-  "w": 360
+  "w": 1536
  },
  "a33529915b870899": {
   "album": "iphone",
   "caption": "",
-  "checksum": "ATAZdhdK/gUY63szWaHKl7bWQHD0",
+  "checksum": "AcogVJ75Bmz9JKCnCgPhF6yx6sAu",
   "day": "2026-11-29",
   "file": "IMG_4005.HEIC",
   "gps": true,
-  "h": 480,
+  "h": 2048,
   "lat": 35.46456166666667,
   "lng": -6.039608333333334,
   "loc": "gps",
@@ -286,7 +286,7 @@
   "rid": "EDB7D920-626C-40C2-8DFF-658ACBC1E159",
   "t": 1795952049060,
   "tz": 0,
-  "w": 360
+  "w": 1536
  },
  "a410881d7e413e07": {
   "album": "iphone",
@@ -308,11 +308,11 @@
  "b1bf75f55040c1e5": {
   "album": "iphone",
   "caption": "",
-  "checksum": "AfZWmP7xPUTYQrSb0YJmsylgTbmw",
+  "checksum": "AXU2SZVgdPDev30XZDgUa/LdNlU1",
   "day": "2026-11-29",
   "file": "IMG_4023.HEIC",
   "gps": true,
-  "h": 360,
+  "h": 1536,
   "lat": 34.87313833333333,
   "lng": -6.277633333333333,
   "loc": "gps",
@@ -320,7 +320,7 @@
   "rid": "96C0D917-F9EC-4E7B-B12F-5D7BF7D9395C",
   "t": 1795965615958,
   "tz": 0,
-  "w": 480
+  "w": 2048
  },
  "b6a1dd843534afb7": {
   "album": "iphone",
@@ -393,11 +393,11 @@
  "c39249eac5662e95": {
   "album": "iphone",
   "caption": "",
-  "checksum": "AZKBajoA1VO2zDUBKm5vL0Wq8jZz",
+  "checksum": "AeKp/as4nx/+rPGbrr2sDPtYqE2W",
   "day": "2026-11-29",
   "file": "IMG_4010.HEIC",
   "gps": true,
-  "h": 360,
+  "h": 1536,
   "lat": 35.46456166666667,
   "lng": -6.038608333333333,
   "loc": "gps",
@@ -405,7 +405,7 @@
   "rid": "3451E580-C05E-448F-AC52-203D2BA3AB77",
   "t": 1795952226354,
   "tz": 0,
-  "w": 480
+  "w": 2048
  },
  "c662c91313f046d5": {
   "album": "iphone",

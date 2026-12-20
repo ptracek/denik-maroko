@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Počasí z 5 modelů</title>
+<meta name="claude:search" content="Mobilní aplikace s hodinovou předpovědí počasí pro libovolné souřadnice, porovnávající pět meteorologických modelů. Bod se vybírá klepnutím do mapy, zadáním souřadnic nebo podle polohy telefonu, výsledkem jsou denní souhrny, grafy teploty, srážek a nárazů větru a hodinové tabulky. Podobné jako meteogram nebo srovnání modelů na Windy.">
+<meta name="theme-color" content="#bfe3ee">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Počasí">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#e3edf1);--mut:light-dark(#4f616b,#9fb3bd);--sea:light-dark(#bfe3ee,#12313d);--pan:light-dark(#fff,#13293a);--line:light-dark(#dcdecf,#264553);--brown:light-dark(#a8551b,#e8955a);--acc:light-dark(#d6127e,#ff63b4);--grid:light-dark(#e7e8dc,#1f3a47);--m0:light-dark(#1d64a8,#6fb3f0);--m1:light-dark(#d6127e,#ff6fb8);--m2:light-dark(#23874f,#5fd08f);--m3:light-dark(#d97706,#ffb347);--m4:light-dark(#6a4bb5,#b59cff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-weight:800;line-height:1.05;margin:0}
+h2{font-size:22px;margin:0 0 10px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.note{color:var(--mut);font-size:13px;line-height:1.45;margin:8px 0 0}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--sea);padding:18px 0 14px}
+.top h1{font-size:clamp(30px,7vw,48px)}
+.top p{margin:6px 0 12px;color:var(--mut);font-size:15px}
+.loc{display:flex;flex-wrap:wrap;gap:8px}
+.loc input{flex:1 1 220px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--pan);padding:8px 12px}
+.btn{min-height:44px;border:1px solid var(--ink);border-radius:10px;background:var(--ink);color:var(--bg);padding:8px 14px;font-weight:600;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink)}
+.row2{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.row2 select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--pan);padding:6px 10px}
+.places{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pl{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;background:var(--pan);overflow:hidden}
+.pl button{border:0;background:none;padding:8px 12px;min-height:40px;cursor:pointer}
+.pl button+button{padding:8px 10px;color:var(--mut);border-left:1px solid var(--line)}
+.msg{margin-top:8px;font-size:14px;color:var(--brown)}
+#map{height:clamp(260px,42vh,460px);background:var(--sea)}
+.leaflet-container{font:inherit}
+</style>
+<header class="top">
+  <div class="wrap">
+    <h1>Počasí z 5 modelů</h1>
+    <p>Hodinová předpověď z ECMWF, GFS, ICON, Météo-France a UK Met Office. Klepni do mapy, vlož souřadnice nebo použij svou polohu.</p>
+    <form class="loc" id="form">
+      <input id="coords" inputmode="text" autocomplete="off" placeholder="např. N 34° 3' 27&quot; W 4° 10' 20&quot; nebo 31.63, -8.00" aria-label="Souřadnice">
+      <button class="btn" type="submit">Zobrazit</button>
+      <button class="btn ghost" type="button" id="gps">Moje poloha</button>
+    </form>
+    <div class="row2">
+      <label for="days">Dní dopředu</label>
+      <select id="days"><option value="3">3</option><option value="5" selected>5</option><option value="7">7</option></select>
+      <input id="pname" placeholder="Název místa" aria-label="Název místa" style="flex:1 1 140px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--pan);padding:6px 10px">
+      <button class="btn ghost" type="button" id="save">Uložit místo</button>
+      <button class="btn ghost" type="button" id="share">Kopírovat odkaz</button>
+    </div>
+    <div class="places" id="places"></div>
+    <div class="msg" id="msg" role="status"></div>
+  </div>
+</header>
+<div id="map" aria-label="Mapa pro výběr místa"></div>
+
+<style>
+.res{padding:18px 0 8px}
+.where{color:var(--mut);font-size:14px;margin:0 0 8px}
+.lead{font-size:18px;line-height:1.5;margin:0 0 18px;max-width:70ch}
+.days{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:22px}
+.day{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.5}
+.day b{display:block;font-size:16px}
+.day small{color:var(--mut);font-weight:400}
+.big{font-weight:800;font-size:24px;font-variant-numeric:tabular-nums;white-space:nowrap;margin:2px 0}
+.frost{color:var(--m0);font-weight:600}
+.snow{color:var(--m0)}
+.legend{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.lb{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--pan);border-radius:999px;padding:6px 12px;min-height:40px;font-size:14px;cursor:pointer}
+.lb[aria-pressed=true]{border-color:var(--ink);text-decoration:underline}
+.sw{width:16px;height:4px;border-radius:2px;display:inline-block}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:14px;margin:0 0 16px}
+.chart{min-height:230px;position:relative}
+.chart svg{display:block;touch-action:pan-y;overflow:visible}
+.gridl{stroke:var(--grid)}
+.sep{stroke:var(--line);stroke-dasharray:2 3}
+.ref{stroke:var(--m0);stroke-dasharray:4 3;opacity:.6}
+.axt,.dl{fill:var(--mut);font-size:12px;font-family:Overpass,system-ui,sans-serif}
+.hov{stroke:var(--mut)}
+.tip{position:absolute;top:0;left:0;pointer-events:none;background:var(--pan);border:1px solid var(--line);box-shadow:0 4px 16px rgba(0,0,0,.18);border-radius:8px;padding:6px 8px;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums;z-index:3}
+.tip b{display:block}
+.tip i{display:inline-block;width:10px;height:4px;margin-right:6px;vertical-align:middle;border-radius:2px}
+.strip{display:flex;gap:8px}
+.sl{flex:none;font-size:12px;color:var(--mut)}
+.sl div{height:22px;line-height:22px;white-space:nowrap}
+.strip .chart{flex:1;min-height:134px}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th{color:var(--mut);font-weight:600;text-align:right;padding:6px 4px;border-bottom:1px solid var(--line);background:var(--bg);vertical-align:bottom;line-height:1.2}
+td{text-align:right;padding:4px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+td.c{text-align:center}
+tr.dr td{text-align:left;font-weight:600;background:var(--sea);padding-top:7px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.tab{border:1px solid var(--line);background:var(--pan);border-radius:10px;padding:8px 12px;min-height:40px;font-size:14px;cursor:pointer}
+.tab[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+details{margin:20px 0;font-size:14px;color:var(--mut)}
+details summary{cursor:pointer;color:var(--ink);min-height:40px}
+footer{padding:16px 0 28px;font-size:13px;color:var(--mut)}
+footer a{color:inherit}
+</style>
+<main class="res wrap" id="res" hidden>
+  <p class="where" id="where"></p>
+  <p class="lead" id="summary"></p>
+  <h2>Po dnech</h2>
+  <div class="days" id="days-cards"></div>
+
+  <div class="legend" id="legend" role="group" aria-label="Zvýraznit model">
+    <button type="button" class="lb" data-m="0" aria-pressed="false"><span class="sw" style="background:var(--m0)"></span>ECMWF</button>
+    <button type="button" class="lb" data-m="1" aria-pressed="false"><span class="sw" style="background:var(--m1)"></span>GFS</button>
+    <button type="button" class="lb" data-m="2" aria-pressed="false"><span class="sw" style="background:var(--m2)"></span>ICON</button>
+    <button type="button" class="lb" data-m="3" aria-pressed="false"><span class="sw" style="background:var(--m3)"></span>Météo-France</button>
+    <button type="button" class="lb" data-m="4" aria-pressed="false"><span class="sw" style="background:var(--m4)"></span>UK Met Office</button>
+  </div>
+
+  <section class="card">
+    <h2>Teplota (°C)</h2>
+    <div class="chart" id="tchart"></div>
+    <p class="note">Čárkovaně 0 °C. Prstem po grafu uvidíš hodnoty všech modelů.</p>
+  </section>
+
+  <section class="card">
+    <h2>Srážky po hodinách</h2>
+    <div class="strip">
+      <div class="sl"><div class="sm" data-m="0">ECMWF</div><div class="sm" data-m="1">GFS</div><div class="sm" data-m="2">ICON</div><div class="sm" data-m="3">Météo-F.</div><div class="sm" data-m="4">UKMO</div></div>
+      <div class="chart" id="pchart"></div>
+    </div>
+    <p class="note">Čím sytější barva, tím víc prší (plná barva = 2 mm/h a víc). Šedý pruh = model má data, bez barvy = sucho.</p>
+  </section>
+
+  <section class="card">
+    <h2>Srážky za den podle modelů (mm)</h2>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Den</th><th>ECMWF</th><th>GFS</th><th>ICON</th><th>MF</th><th>UKMO</th><th>Medián</th></tr></thead>
+        <tbody id="tb-days"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Nárazy větru (km/h)</h2>
+    <div class="chart" id="gchart"></div>
+  </section>
+
+  <section>
+    <h2>Hodinu po hodině</h2>
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab" role="tab" data-tab="p-shoda" aria-selected="true">Shoda modelů</button>
+      <button type="button" class="tab" role="tab" data-tab="p-t" aria-selected="false">Teplota</button>
+      <button type="button" class="tab" role="tab" data-tab="p-p" aria-selected="false">Srážky</button>
+      <button type="button" class="tab" role="tab" data-tab="p-g" aria-selected="false">Nárazy</button>
+    </div>
+    <div class="panel" id="p-shoda" role="tabpanel">
+      <p class="note">°C, nárazy a oblačnost = medián modelů · mm = průměr modelů · „Prší v“ = kolik modelů hlásí aspoň 0.1 mm za hodinu.</p>
+      <table>
+        <thead><tr><th>Čas</th><th class="c"></th><th>°C</th><th>mm</th><th>Prší v</th><th>Náraz km/h</th><th>Obl. %</th></tr></thead>
+        <tbody id="tb-shoda"></tbody>
+      </table>
+    </div>
+    <div class="panel" id="p-t" role="tabpanel" hidden>
+      <table><thead><tr><th>Čas</th><th>ECMWF</th><th>GFS</th><th>ICON</th><th>MF</th><th>UKMO</th></tr></thead><tbody id="tb-t"></tbody></table>
+    </div>
+    <div class="panel" id="p-p" role="tabpanel" hidden>
+      <table><thead><tr><th>Čas</th><th>ECMWF</th><th>GFS</th><th>ICON</th><th>MF</th><th>UKMO</th></tr></thead><tbody id="tb-p"></tbody></table>
+    </div>
+    <div class="panel" id="p-g" role="tabpanel" hidden>
+      <table><thead><tr><th>Čas</th><th>ECMWF</th><th>GFS</th><th>ICON</th><th>MF</th><th>UKMO</th></tr></thead><tbody id="tb-g"></tbody></table>
+    </div>
+  </section>
+
+  <details>
+    <summary>Jak číst a odkud data jsou</summary>
+    <p>Každý model počítá ze svého posledního běhu: ECMWF IFS (Evropské centrum), GFS (NOAA, USA), ICON (DWD, Německo), Météo-France ARPEGE (sahá asi 4 dny dopředu) a globální model UK Met Office. Když některý model skončí dřív, shoda se počítá ze zbylých.</p>
+    <p>„Shoda modelů“ je medián teploty, nárazů a oblačnosti a průměr srážek. Ikony jsou odvozené z těchto hodnot: déšť nebo sníh, když srážky hlásí většina modelů. Teploty jsou přepočtené na nadmořskou výšku místa; v údolí bývá tepleji, na hřebenech chladněji a větrněji. Nárazy větru se v horách mezi modely liší nejvíc, ber je jako rozpětí.</p>
+    <p>Čas je místní podle zvoleného bodu.</p>
+  </details>
+</main>
+<footer class="wrap">Data o počasí: <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0). Mapa: © přispěvatelé OpenStreetMap.</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const M = ['ecmwf_ifs025', 'gfs_seamless', 'icon_seamless', 'meteofrance_seamless', 'ukmo_seamless'];
+const NAMES = ['ECMWF', 'GFS', 'ICON', 'Météo-France', 'UK Met Office'];
+const COL = ['var(--m0)', 'var(--m1)', 'var(--m2)', 'var(--m3)', 'var(--m4)'];
+const VARS = { t: 'temperature_2m', p: 'precipitation', s: 'snowfall', c: 'cloud_cover', g: 'wind_gusts_10m' };
+const DOW = ['ne', 'po', 'út', 'st', 'čt', 'pá', 'so'];
+const DOWL = ['neděle', 'pondělí', 'úterý', 'středa', 'čtvrtek', 'pátek', 'sobota'];
+const parse = d3.utcParse('%Y-%m-%dT%H:%M');
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+
+let cur = null;      // {lat, lon}
+let data = null;     // {rows, hourly, daily, meta}
+const picked = new Set();
+let marker = null;
+let map = null;
+
+/* ---------- souřadnice ---------- */
+function parseCoords(str) {
+  if (!str) return null;
+  let s = str.trim().replace(/[″”]/g, '"').replace(/[′’]/g, "'").replace(/º/g, '°').replace(/''/g, '"');
+  const hemi = { N: 1, S: -1, E: 1, W: -1, V: 1, Z: -1, J: -1 };
+  if (s.includes('°')) {
+    const re = /([NSEWVZJ])?\s*(-?\d+(?:[.,]\d+)?)\s*°\s*(?:(\d+(?:[.,]\d+)?)\s*'\s*)?(?:(\d+(?:[.,]\d+)?)\s*"\s*)?([NSEWVZJ])?/gi;
+    const out = [];
+    let m;
+    while ((m = re.exec(s)) && out.length < 2) {
+      const n = (x) => (x ? parseFloat(x.replace(',', '.')) : 0);
+      let v = Math.abs(n(m[2])) + n(m[3]) / 60 + n(m[4]) / 3600;
+      if (m[1] && m[5]) re.lastIndex = m.index + m[0].lastIndexOf(m[5]);
+      const h = (m[1] || m[5] || '').toUpperCase();
+      if (m[2].startsWith('-') || (hemi[h] || 1) < 0) v = -v;
+      out.push(v);
+    }
+    if (out.length === 2) return check(out[0], out[1]);
+  }
+  let m = s.match(/(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/);
+  if (m) return check(+m[1], +m[2]);
+  m = s.match(/^\s*(-?\d+,\d+)\s+(-?\d+,\d+)\s*$/);
+  if (m) return check(+m[1].replace(',', '.'), +m[2].replace(',', '.'));
+  const nums = s.match(/-?\d+(?:\.\d+)?/g);
+  if (nums && nums.length >= 2) return check(+nums[0], +nums[1]);
+  return null;
+}
+function check(lat, lon) {
+  if (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+  return { lat: +lat.toFixed(4), lon: +lon.toFixed(4) };
+}
+function fmtLL(p) {
+  const f = (v, pos, neg) => {
+    const a = Math.abs(v), d = Math.floor(a), mm = Math.floor((a - d) * 60), ss = Math.round(((a - d) * 60 - mm) * 60);
+    return (v >= 0 ? pos : neg) + ' ' + d + '° ' + mm + '′ ' + ss + '″';
+  };
+  return f(p.lat, 'N', 'S') + ', ' + f(p.lon, 'E', 'W');
+}
+function msg(t) { $('msg').textContent = t || ''; }
+
+/* ---------- data ---------- */
+async function load(p, opts) {
+  cur = p;
+  const days = +$('days').value;
+  $('coords').value = p.lat + ', ' + p.lon;
+  try { history.replaceState(null, '', '#' + p.lat + ',' + p.lon); } catch (e) {}
+  store.set('pocasi.last', p);
+  if (map) {
+    if (!marker) marker = L.circleMarker([p.lat, p.lon], { radius: 9, color: '#d6127e', weight: 3, fillOpacity: 0.35 }).addTo(map);
+    else marker.setLatLng([p.lat, p.lon]);
+    if (!opts || !opts.keepView) map.setView([p.lat, p.lon], Math.max(map.getZoom(), 7));
+  }
+  msg('Načítám předpověď…');
+  const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + p.lat + '&longitude=' + p.lon +
+    '&hourly=' + Object.values(VARS).join(',') + '&models=' + M.join(',') +
+    '&timezone=auto&forecast_days=' + (days + 1);
+  let j;
+  try {
+    const r = await fetch(url);
+    j = await r.json();
+    if (!r.ok || j.error) throw new Error(j.reason || ('HTTP ' + r.status));
+  } catch (e) {
+    msg('Předpověď se nepodařilo načíst: ' + e.message);
+    return;
+  }
+  if (cur !== p) return;
+  msg('');
+  data = build(j, days);
+  render();
+}
+
+function build(j, days) {
+  const off = j.utc_offset_seconds || 0;
+  const nowLocal = new Date(Date.now() + off * 1000).toISOString().slice(0, 13) + ':00';
+  const H = j.hourly;
+  const rows = [];
+  for (let i = 0; i < H.time.length; i++) {
+    if (H.time[i] < nowLocal) continue;
+    if (rows.length >= days * 24) break;
+    const r = { time: H.time[i] };
+    for (const [k, v] of Object.entries(VARS)) {
+      r[k] = M.map((m) => { const a = H[v + '_' + m]; const x = a ? a[i] : null; return x === undefined ? null : x; });
+    }
+    rows.push(r);
+  }
+  return { rows, hourly: hourly(rows), daily: daily(rows), meta: { elev: j.elevation, tz: j.timezone_abbreviation || j.timezone, off } };
+}
+const med = (a) => {
+  const b = a.filter((x) => x !== null && x !== undefined).sort((x, y) => x - y);
+  if (!b.length) return null;
+  const k = b.length >> 1;
+  return b.length % 2 ? b[k] : (b[k - 1] + b[k]) / 2;
+};
+const r1 = (x) => (x === null ? null : Math.round(x * 10) / 10);
+function hourly(rows) {
+  return rows.map((r) => {
+    const ps = r.p.filter((x) => x !== null);
+    const n = ps.length;
+    const wetIdx = r.p.map((x, i) => (x !== null && x >= 0.1 ? i : -1)).filter((i) => i >= 0);
+    const wet = wetIdx.length;
+    const snowy = wetIdx.filter((i) => (r.s[i] || 0) > 0).length;
+    const pm = n ? ps.reduce((a, b) => a + b, 0) / n : 0;
+    const tm = med(r.t), cm = med(r.c);
+    const h = +r.time.slice(11, 13);
+    const day = h >= 8 && h <= 16;
+    let sky;
+    if (n && wet * 2 > n) sky = snowy * 2 >= wet ? 'snih' : pm >= 1 ? 'dest' : 'prehanky';
+    else if (cm >= 85) sky = 'zatazeno';
+    else if (cm >= 35) sky = day ? 'polojasno' : 'polojasno-noc';
+    else sky = day ? 'jasno' : 'jasno-noc';
+    return { time: r.time, sky, t: r1(tm), p: r1(pm), wet, n, g: med(r.g) === null ? null : Math.round(med(r.g)), c: cm === null ? null : Math.round(cm) };
+  });
+}
+function daily(rows) {
+  const by = new Map();
+  rows.forEach((r) => { const d = r.time.slice(0, 10); if (!by.has(d)) by.set(d, []); by.get(d).push(r); });
+  const out = [];
+  for (const [day, rs] of by) {
+    const per = M.map((m, i) => {
+      const t = rs.map((r) => r.t[i]).filter((x) => x !== null);
+      if (!t.length) return null;
+      const p = rs.map((r) => r.p[i]).filter((x) => x !== null);
+      const s = rs.map((r) => r.s[i]).filter((x) => x !== null);
+      const g = rs.map((r) => r.g[i]).filter((x) => x !== null);
+      return { lo: Math.min(...t), hi: Math.max(...t), p: p.reduce((a, b) => a + b, 0), s: s.reduce((a, b) => a + b, 0), g: g.length ? Math.max(...g) : null };
+    });
+    const ok = per.filter(Boolean);
+    const col = (k) => ok.map((x) => x[k]);
+    const dayRs = rs.filter((r) => { const h = +r.time.slice(11, 13); return h >= 8 && h <= 16; });
+    const cm = med((dayRs.length ? dayRs : rs).map((r) => med(r.c)));
+    const pmed = med(col('p')), smed = med(col('s'));
+    const sky = pmed >= 2 ? (smed >= 1 ? 'snih' : 'dest') : pmed >= 0.3 ? (smed >= 0.5 ? 'snih' : 'prehanky') : cm >= 80 ? 'zatazeno' : cm >= 35 ? 'polojasno' : 'jasno';
+    out.push({
+      day, from: rs[0].time.slice(11, 16), sky,
+      tmin: r1(med(col('lo'))), tmin_lo: r1(Math.min(...col('lo'))), tmax: r1(med(col('hi'))),
+      p: r1(pmed), p_lo: r1(Math.min(...col('p'))), p_hi: r1(Math.max(...col('p'))), s: r1(smed),
+      g: med(col('g')) === null ? null : Math.round(med(col('g'))),
+      pm: per.map((x) => (x ? r1(x.p) : null))
+    });
+  }
+  return out;
+}
+
+/* ---------- pomocné ---------- */
+const dt = (s) => parse(s.length === 10 ? s + 'T00:00' : s);
+const dshort = (s) => { const x = dt(s); return x.getUTCDate() + '. ' + (x.getUTCMonth() + 1) + '.'; };
+const dlab = (s) => DOW[dt(s).getUTCDay()] + ' ' + dshort(s);
+const dlong = (s) => DOWL[dt(s).getUTCDay()] + ' ' + dshort(s);
+const hh = (s) => s.slice(11, 16);
+const f1 = (v) => (v === null || v === undefined ? '–' : (+v).toFixed(1));
+const EMO = { dest: ['🌧️', 'déšť'], prehanky: ['🌦️', 'slabý déšť'], snih: ['🌨️', 'sníh'], zatazeno: ['☁️', 'zataženo'], polojasno: ['⛅', 'polojasno'], 'polojasno-noc': ['☁️', 'polojasno, noc'], jasno: ['☀️', 'jasno'], 'jasno-noc': ['🌙', 'jasno, noc'] };
+function emo(sky) {
+  const e = EMO[sky] || ['', sky];
+  const s = document.createElement('span');
+  s.setAttribute('role', 'img'); s.setAttribute('aria-label', e[1]); s.textContent = e[0];
+  s.style.marginRight = '6px';
+  return s;
+}
+function el(tag, text, cls) { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; }
+function applyPick() {
+  document.querySelectorAll('[data-sm]').forEach((n) => {
+    n.style.opacity = picked.size === 0 || picked.has(n.getAttribute('data-sm')) ? '' : '0.15';
+  });
+  document.querySelectorAll('.sm').forEach((n) => {
+    n.style.opacity = picked.size === 0 || picked.has(n.getAttribute('data-m')) ? '' : '0.35';
+  });
+}
+
+/* ---------- vykreslení ---------- */
+function render() {
+  $('res').hidden = false;
+  const d = data;
+  $('where').textContent = fmtLL(cur) + ' · výška terénu v modelech ' + Math.round(d.meta.elev) + ' m · místní čas (' + d.meta.tz + ')';
+  summary(); cards(); drawAll(); tables();
+}
+
+function summary() {
+  const rows = data.daily, out = $('summary');
+  if (!rows.length) { out.textContent = ''; return; }
+  const parts = [];
+  const wet = rows.filter((r) => r.p >= 1);
+  if (wet.length) {
+    const last = wet[wet.length - 1];
+    const top = rows.reduce((a, b) => (b.p_hi > a.p_hi ? b : a));
+    const word = wet.some((r) => r.sky === 'snih') ? 'srážky (místy sníh)' : 'déšť';
+    parts.push((wet.length === 1 ? 'Hlavně ' + dshort(last.day) + ' ' + word : 'Do ' + dshort(last.day) + ' občas ' + word) +
+      ', nejvíc ' + dshort(top.day) + ': ' + f1(top.p_lo) + ' až ' + f1(top.p_hi) + ' mm podle modelu' +
+      (top.p_hi - top.p_lo > 5 ? ' (v množství se modely hodně rozcházejí). ' : '. '));
+    const after = rows.filter((r) => r.day > last.day);
+    if (after.length) {
+      const w = { jasno: 'jasno', polojasno: 'polojasno', zatazeno: 'sucho, ale zataženo', prehanky: 'jen slabé srážky', dest: 'další déšť', snih: 'sníh' }[after[0].sky] || '';
+      parts.push('Od ' + dshort(after[0].day) + ' ' + w + '. ');
+    }
+  } else {
+    parts.push(rows.some((r) => r.p_hi >= 1) ? 'Většinou sucho, déšť hlásí jen některé modely. ' : 'Bez výraznějších srážek. ');
+  }
+  const cold = rows.reduce((a, b) => (b.tmin < a.tmin ? b : a));
+  const warm = rows.reduce((a, b) => (b.tmax > a.tmax ? b : a));
+  parts.push((cold.tmin_lo <= 0 ? 'Mrazivá rána: nejchladněji ' : 'Nejchladněji ') + dshort(cold.day) + ', kolem ' + f1(cold.tmin) + ' °C (nejstudenější model ' + f1(cold.tmin_lo) + ' °C); nejtepleji ' + dshort(warm.day) + ' do ' + f1(warm.tmax) + ' °C.');
+  out.textContent = parts.join('');
+}
+
+function cards() {
+  const box = $('days-cards');
+  box.replaceChildren(...data.daily.map((r) => {
+    const c = el('div', undefined, 'day');
+    const h = el('b', dlab(r.day) + ' ');
+    if (r.from !== '00:00') h.appendChild(el('small', 'od ' + r.from));
+    const b = el('div', undefined, 'big');
+    b.append(emo(r.sky), f1(r.tmin) + ' / ' + f1(r.tmax) + ' °C');
+    const p = el('div', r.p_hi > 0 ? 'Srážky ' + f1(r.p_lo) + '–' + f1(r.p_hi) + ' mm' : 'Bez srážek');
+    c.append(h, b, p);
+    if (r.s >= 0.5) c.appendChild(el('div', 'z toho sníh ~' + f1(r.s) + ' cm', 'snow'));
+    c.appendChild(el('div', r.g === null ? '' : 'Nárazy ~' + r.g + ' km/h'));
+    if (r.tmin_lo !== null && r.tmin_lo <= 0) c.appendChild(el('div', '❄ mráz až ' + f1(r.tmin_lo) + ' °C', 'frost'));
+    return c;
+  }));
+}
+
+function dayLabels(svg, x, x0, x1, y, top, bottom) {
+  const mids = d3.utcDay.range(d3.utcDay.ceil(x0), x1);
+  svg.append('g').selectAll('line').data(mids).join('line').attr('class', 'sep').attr('x1', x).attr('x2', x).attr('y1', top).attr('y2', bottom);
+  const segs = [x0].concat(mids).map((s) => { const e = d3.utcDay.offset(d3.utcDay.floor(s), 1); return { s, e: e > x1 ? x1 : e }; });
+  svg.append('g').selectAll('text').data(segs.filter((g) => x(g.e) - x(g.s) > 38)).join('text')
+    .attr('class', 'dl').attr('text-anchor', 'middle').attr('x', (g) => (x(g.s) + x(g.e)) / 2).attr('y', y)
+    .text((g) => DOW[g.s.getUTCDay()] + ' ' + g.s.getUTCDate() + '.');
+}
+function hover(o) {
+  const hl = o.svg.append('line').attr('class', 'hov').attr('y1', o.top).attr('y2', o.bottom).attr('visibility', 'hidden');
+  const tip = o.wrap.append('div').attr('class', 'tip').style('display', 'none');
+  function show(ev) {
+    const px = d3.pointer(ev, o.svg.node())[0];
+    const j = d3.bisectCenter(o.dates, o.x.invert(px - (o.half || 0)));
+    const r = data.rows[j], X = o.x(o.dates[j]) + (o.half || 0);
+    hl.attr('x1', X).attr('x2', X).attr('visibility', 'visible');
+    const t = tip.node();
+    t.replaceChildren(el('b', dlab(r.time.slice(0, 10)) + ' ' + hh(r.time)));
+    M.forEach((m, i) => {
+      const line = el('div');
+      const sw = el('i'); sw.style.background = COL[i];
+      line.append(sw, NAMES[i] + ': ' + o.fmt(r[o.k][i], r, i));
+      t.appendChild(line);
+    });
+    tip.style('display', 'block');
+    const tw = t.offsetWidth;
+    let Lx = X + 12;
+    if (Lx + tw > o.W) Lx = X - 12 - tw;
+    if (Lx < 0) Lx = 0;
+    tip.style('left', Lx + 'px').style('top', o.top + 'px');
+  }
+  o.svg.on('pointermove', show).on('pointerdown', show).on('pointerleave', () => { hl.attr('visibility', 'hidden'); tip.style('display', 'none'); });
+}
+function lineChart(box, k, unit, label, opt) {
+  const rows = data.rows;
+  box.replaceChildren();
+  if (!rows.length) return;
+  const dates = rows.map((r) => parse(r.time));
+  const W = Math.max(260, box.clientWidth), H = 230, mg = { t: 8, r: 8, b: 24, l: 32 };
+  const vals = rows.flatMap((r) => r[k]).filter((v) => v !== null);
+  let lo = d3.min(vals), hi = d3.max(vals);
+  if (opt.zero) lo = Math.min(0, lo);
+  const y = d3.scaleLinear().domain([lo, hi]).nice().range([H - mg.b, mg.t]);
+  const x = d3.scaleUtc().domain([dates[0], dates[dates.length - 1]]).range([mg.l, W - mg.r]);
+  const wrap = d3.select(box).append('div').style('position', 'relative');
+  const svg = wrap.append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', label);
+  svg.append('g').selectAll('line').data(y.ticks(5)).join('line').attr('class', 'gridl').attr('x1', mg.l).attr('x2', W - mg.r).attr('y1', y).attr('y2', y);
+  svg.append('g').selectAll('text').data(y.ticks(5)).join('text').attr('class', 'axt').attr('text-anchor', 'end').attr('x', mg.l - 5).attr('y', (v) => y(v) + 4).text((v) => v);
+  dayLabels(svg, x, dates[0], dates[dates.length - 1], H - 7, mg.t, H - mg.b);
+  if (opt.ref !== undefined && y.domain()[0] < opt.ref && y.domain()[1] > opt.ref) {
+    svg.append('line').attr('class', 'ref').attr('x1', mg.l).attr('x2', W - mg.r).attr('y1', y(opt.ref)).attr('y2', y(opt.ref));
+  }
+  const line = d3.line().defined((p) => p.v !== null).x((p) => x(p.d)).y((p) => y(p.v));
+  M.forEach((m, i) => {
+    const pts = rows.map((r, j) => ({ d: dates[j], v: r[k][i] }));
+    svg.append('path').attr('data-sm', String(i)).attr('fill', 'none').attr('stroke-width', 2).attr('stroke-linejoin', 'round')
+      .style('stroke', COL[i]).attr('d', line(pts));
+  });
+  hover({ svg, wrap, x, dates, k, top: mg.t, bottom: H - mg.b, W,
+    fmt: (v) => (v === null ? '–' : (opt.dec ? v.toFixed(opt.dec) : String(Math.round(v))) + ' ' + unit) });
+}
+function rainStrip(box) {
+  const rows = data.rows, RH = 22, H = RH * 5 + 24;
+  box.replaceChildren();
+  if (!rows.length) return;
+  const W = Math.max(200, box.clientWidth);
+  const dates = rows.map((r) => parse(r.time));
+  const x0 = dates[0], x1 = d3.utcHour.offset(dates[dates.length - 1], 1);
+  const x = d3.scaleUtc().domain([x0, x1]).range([0, W]);
+  const cw = Math.max(1, x(d3.utcHour.offset(x0, 1)) - x(x0));
+  const op = d3.scaleSqrt().domain([0, 2]).range([0.2, 1]).clamp(true);
+  const wrap = d3.select(box).append('div').style('position', 'relative');
+  const svg = wrap.append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', 'Hodinové srážky pěti modelů, čím sytější barva, tím víc prší');
+  M.forEach((m, i) => {
+    const pts = rows.map((r, j) => ({ d: dates[j], v: r.p[i], s: r.s[i] })).filter((p) => p.v !== null);
+    const g = svg.append('g').attr('data-sm', String(i));
+    if (pts.length) {
+      const a = x(pts[0].d), b = x(d3.utcHour.offset(pts[pts.length - 1].d, 1));
+      g.append('rect').attr('x', a).attr('y', i * RH + 2).attr('width', b - a).attr('height', RH - 4).style('fill', 'var(--grid)');
+    }
+    g.selectAll('rect.c').data(pts.filter((p) => p.v > 0)).join('rect').attr('class', 'c')
+      .attr('x', (p) => x(p.d)).attr('y', i * RH + 2).attr('width', cw).attr('height', RH - 4)
+      .style('fill', COL[i]).style('fill-opacity', (p) => op(p.v));
+  });
+  dayLabels(svg, x, x0, x1, H - 7, 0, RH * 5);
+  hover({ svg, wrap, x, dates, k: 'p', top: 0, bottom: RH * 5, W, half: cw / 2,
+    fmt: (v, r, i) => (v === null ? '–' : v.toFixed(1) + ' mm' + ((r.s[i] || 0) > 0 ? ' (sníh ' + r.s[i].toFixed(1) + ' cm)' : '')) });
+}
+function drawAll() {
+  if (!data || $('res').hidden) return;
+  lineChart($('tchart'), 't', '°C', 'Hodinová teplota pěti modelů', { ref: 0, dec: 1 });
+  rainStrip($('pchart'));
+  lineChart($('gchart'), 'g', 'km/h', 'Nárazy větru pěti modelů', { zero: true, dec: 0 });
+  applyPick();
+}
+
+function dayRow(tb, day, span) {
+  const tr = tb.insertRow(); tr.className = 'dr';
+  const c = tr.insertCell(); c.colSpan = span; c.textContent = dlong(day);
+}
+function modelTable(tb, k, fmt) {
+  tb.replaceChildren();
+  let last = '';
+  data.rows.forEach((r) => {
+    const day = r.time.slice(0, 10);
+    if (day !== last) { last = day; dayRow(tb, day, 6); }
+    const tr = tb.insertRow();
+    tr.insertCell().textContent = hh(r.time);
+    r[k].forEach((v) => { tr.insertCell().textContent = v === null ? '·' : fmt(v); });
+  });
+}
+function tables() {
+  const tb = $('tb-shoda');
+  tb.replaceChildren();
+  let last = '';
+  data.hourly.forEach((r) => {
+    const day = r.time.slice(0, 10);
+    if (day !== last) { last = day; dayRow(tb, day, 7); }
+    const tr = tb.insertRow();
+    tr.insertCell().textContent = hh(r.time);
+    const s = tr.insertCell(); s.className = 'c'; s.appendChild(emo(r.sky));
+    tr.insertCell().textContent = f1(r.t);
+    tr.insertCell().textContent = r.p === 0 ? '–' : f1(r.p);
+    tr.insertCell().textContent = r.wet === 0 ? '–' : r.n < 5 ? r.wet + '/' + r.n : String(r.wet);
+    tr.insertCell().textContent = r.g === null ? '–' : String(r.g);
+    tr.insertCell().textContent = r.c === null ? '–' : String(r.c);
+  });
+  modelTable($('tb-t'), 't', (v) => v.toFixed(1));
+  modelTable($('tb-p'), 'p', (v) => (v === 0 ? '–' : v.toFixed(1)));
+  modelTable($('tb-g'), 'g', (v) => String(Math.round(v)));
+  const td = $('tb-days');
+  td.replaceChildren();
+  data.daily.forEach((r) => {
+    const tr = td.insertRow();
+    tr.insertCell().textContent = dlab(r.day) + (r.from !== '00:00' ? ' (od ' + r.from + ')' : '');
+    r.pm.forEach((v) => { tr.insertCell().textContent = v === null ? '·' : f1(v); });
+    tr.insertCell().textContent = f1(r.p);
+  });
+}
+
+/* ---------- uložená místa ---------- */
+function places() {
+  const list = store.get('pocasi.places', []);
+  const box = $('places');
+  box.replaceChildren(...list.map((p, i) => {
+    const w = el('span', undefined, 'pl');
+    const go = el('button', p.name); go.type = 'button';
+    go.addEventListener('click', () => load({ lat: p.lat, lon: p.lon }));
+    const del = el('button', '×'); del.type = 'button'; del.setAttribute('aria-label', 'Smazat ' + p.name);
+    del.addEventListener('click', () => { list.splice(i, 1); store.set('pocasi.places', list); places(); });
+    w.append(go, del);
+    return w;
+  }));
+  return list;
+}
+
+/* ---------- ovládání ---------- */
+$('form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const p = parseCoords($('coords').value);
+  if (!p) { msg('Souřadnice nerozumím. Zkus třeba 34.0575, -4.1722 nebo N 34° 3\' 27" W 4° 10\' 20".'); return; }
+  load(p);
+});
+$('gps').addEventListener('click', () => {
+  if (!navigator.geolocation) { msg('Tenhle prohlížeč polohu nezjistí.'); return; }
+  msg('Zjišťuji polohu…');
+  navigator.geolocation.getCurrentPosition(
+    (pos) => load(check(pos.coords.latitude, pos.coords.longitude)),
+    () => msg('Polohu se nepodařilo zjistit. Povol ji prohlížeči, nebo zadej souřadnice.'),
+    { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 });
+});
+$('days').addEventListener('change', () => { if (cur) load(cur, { keepView: true }); });
+$('save').addEventListener('click', () => {
+  if (!cur) { msg('Nejdřív vyber místo.'); return; }
+  const list = store.get('pocasi.places', []);
+  const name = $('pname').value.trim().slice(0, 40) || ('Místo ' + (list.length + 1));
+  list.push({ name, lat: cur.lat, lon: cur.lon });
+  store.set('pocasi.places', list);
+  places();
+  $('pname').value = '';
+  msg('Uloženo jako „' + name + '“.');
+});
+$('share').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(location.href); msg('Odkaz zkopírován.'); }
+  catch (e) { msg('Odkaz: ' + location.href); }
+});
+document.querySelectorAll('.lb').forEach((b) => b.addEventListener('click', () => {
+  const k = b.getAttribute('data-m');
+  if (picked.has(k)) picked.delete(k); else picked.add(k);
+  b.setAttribute('aria-pressed', picked.has(k) ? 'true' : 'false');
+  applyPick();
+}));
+const tabs = document.querySelectorAll('.tab');
+tabs.forEach((b) => b.addEventListener('click', () => {
+  tabs.forEach((x) => {
+    const on = x === b;
+    x.setAttribute('aria-selected', on ? 'true' : 'false');
+    $(x.getAttribute('data-tab')).hidden = !on;
+  });
+}));
+let lastW = 0;
+const ro = new ResizeObserver(() => {
+  const w = $('tchart').clientWidth;
+  if (w === lastW) return;
+  lastW = w;
+  clearTimeout(ro.t); ro.t = setTimeout(drawAll, 120);
+});
+ro.observe($('tchart'));
+
+/* ---------- start ---------- */
+places();
+if (window.L) {
+  map = L.map('map', { zoomControl: true, attributionControl: true }).setView([31.8, -6.5], 5);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 17, attribution: '© OpenStreetMap' }).addTo(map);
+  map.on('click', (e) => load(check(e.latlng.lat, e.latlng.lng), { keepView: true }));
+}
+const fromHash = parseCoords(decodeURIComponent((location.hash || '').slice(1)));
+const start = fromHash || store.get('pocasi.last', null);
+if (start) load(start);
+else msg('Vyber místo v mapě, zadej souřadnice nebo klepni na „Moje poloha“.');
+}
+</script>
+</body>
+</html>

@@ -42,6 +42,8 @@ button,input,select{font:inherit;font-size:16px;color:inherit}
 .places{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .pl{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;background:var(--pan);overflow:hidden}
 .pl button{border:0;background:none;padding:8px 12px;min-height:40px;cursor:pointer}
+.pl small{display:block;font-size:12px;color:var(--mut);line-height:1.2}
+.pl button:first-child{text-align:left;line-height:1.25}
 .pl button+button{padding:8px 10px;color:var(--mut);border-left:1px solid var(--line)}
 .msg{margin-top:8px;font-size:14px;color:var(--brown)}
 #map{height:clamp(260px,42vh,460px);background:var(--sea)}
@@ -64,6 +66,8 @@ button,input,select{font:inherit;font-size:16px;color:inherit}
       <button class="btn ghost" type="button" id="share">Kopírovat odkaz</button>
     </div>
     <div class="places" id="places"></div>
+    <button class="btn ghost" type="button" id="dist" style="margin-top:8px">Vzdálenost od mé polohy</button>
+    <div class="note" id="distnote"></div>
     <div class="msg" id="msg" role="status"></div>
   </div>
 </header>
@@ -575,15 +579,48 @@ function tables() {
 }
 
 /* ---------- uložená místa ---------- */
+let dists = [];
+function hm(sec) { const m = Math.round(sec / 60); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') + ' min'; }
+function air(a, b) {
+  const R = 6371, rad = Math.PI / 180, dLat = (b.lat - a.lat) * rad, dLon = (b.lon - a.lon) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+async function distances(me) {
+  const list = store.get('pocasi.places', []);
+  if (!list.length) { $('distnote').textContent = 'Nejdřív si ulož nějaká místa.'; return; }
+  dists = list.map((p) => '~' + Math.round(air(me, p)) + ' km vzdušnou čarou');
+  places();
+  $('distnote').textContent = 'Počítám trasy po silnici…';
+  try {
+    const pts = [me].concat(list).map((p) => p.lon + ',' + p.lat).join(';');
+    const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 20000);
+    const r = await fetch('https://router.project-osrm.org/table/v1/driving/' + pts + '?sources=0&annotations=duration,distance', { signal: ctl.signal });
+    clearTimeout(to);
+    const j = await r.json();
+    if (j.code !== 'Ok') throw new Error(j.message || j.code);
+    dists = list.map((p, i) => {
+      const s = j.durations[0][i + 1], d = j.distances[0][i + 1];
+      return s === null || d === null ? dists[i] : Math.round(d / 1000) + ' km · ' + hm(s);
+    });
+    $('distnote').textContent = 'Po silnici od tvé polohy (OSRM, osobní auto; obytňákem a v horách počítej spíš o třetinu déle).';
+  } catch (e) {
+    $('distnote').textContent = 'Trasy po silnici se nepodařilo spočítat, ukazuji vzdušnou čarou.';
+  }
+  places();
+}
+
 function places() {
   const list = store.get('pocasi.places', []);
   const box = $('places');
   box.replaceChildren(...list.map((p, i) => {
     const w = el('span', undefined, 'pl');
     const go = el('button', p.name); go.type = 'button';
+    const dd = dists[i];
+    if (dd) go.appendChild(el('small', dd));
     go.addEventListener('click', () => load({ lat: p.lat, lon: p.lon }));
     const del = el('button', '×'); del.type = 'button'; del.setAttribute('aria-label', 'Smazat ' + p.name);
-    del.addEventListener('click', () => { list.splice(i, 1); store.set('pocasi.places', list); places(); });
+    del.addEventListener('click', () => { list.splice(i, 1); dists.splice(i, 1); store.set('pocasi.places', list); places(); });
     w.append(go, del);
     return w;
   }));
@@ -605,12 +642,21 @@ $('gps').addEventListener('click', () => {
     () => msg('Polohu se nepodařilo zjistit. Povol ji prohlížeči, nebo zadej souřadnice.'),
     { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 });
 });
+$('dist').addEventListener('click', () => {
+  if (!navigator.geolocation) { $('distnote').textContent = 'Tenhle prohlížeč polohu nezjistí.'; return; }
+  $('distnote').textContent = 'Zjišťuji polohu…';
+  navigator.geolocation.getCurrentPosition(
+    (pos) => distances({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
+    () => { $('distnote').textContent = 'Polohu se nepodařilo zjistit. Povol ji Safari v Nastavení.'; },
+    { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 });
+});
 $('days').addEventListener('change', () => { if (cur) load(cur, { keepView: true }); });
 $('save').addEventListener('click', () => {
   if (!cur) { msg('Nejdřív vyber místo.'); return; }
   const list = store.get('pocasi.places', []);
   const name = $('pname').value.trim().slice(0, 40) || ('Místo ' + (list.length + 1));
   list.push({ name, lat: cur.lat, lon: cur.lon });
+  dists.push('');
   store.set('pocasi.places', list);
   places();
   $('pname').value = '';
